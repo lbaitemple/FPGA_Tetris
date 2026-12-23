@@ -40,7 +40,8 @@ function validStart(){
 $('connect').onclick=async()=>{
   pauseGame('Connecting');
   try{
-    await serial.connect();
+    if(!serialAPI)throw new Error("USB-UART unavailable here. Open using desktop Chrome or Edge on HTTPS or localhost.");
+    await serial.connect(serialAPI);
     if(serial.state==='connected'){$('mode').value='fpga';updateMode();setGameStatus('FPGA ready')}
   }catch(err){
     setGameStatus('Not connected');
@@ -48,7 +49,15 @@ $('connect').onclick=async()=>{
   }
 };
 $('disconnect').onclick=async()=>{if(mode()==='fpga')pauseGame('Disconnected');await serial.disconnect()};
-if(navigator.serial?.addEventListener)navigator.serial.addEventListener('disconnect',ev=>{if(ev.target===serial.port||ev.port===serial.port)serial.fail('USB-UART adapter removed. Reconnect to continue.')});
+// Some file URLs, embedded browsers, or restricted contexts do not expose
+// Web Serial (or throw when reading it). This must not prevent the lab from starting.
+let serialAPI;
+try{serialAPI=globalThis.navigator?.serial}catch{}
+if(serialAPI?.addEventListener){
+  serialAPI.addEventListener('disconnect',ev=>{if(ev.target===serial.port||ev.port===serial.port)serial.fail('USB-UART adapter removed. Reconnect to continue.')});
+}
+if(!serialAPI)$('serial-environment').textContent='Manual play and training work here. For USB-UART, use desktop Chrome or Edge on HTTPS or localhost.';
+
 const playGravity=()=>Math.round(Number($('game-gravity').value)/game.TICK);
 $('game-gravity').oninput=()=>$('gravity-display').textContent=$('game-gravity').value+' ms / row';
 function applyAction(action){

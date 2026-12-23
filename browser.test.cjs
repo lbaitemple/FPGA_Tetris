@@ -22,7 +22,8 @@ const assert=require('node:assert/strict');
       }),addEventListener:()=>{}};
       Object.defineProperty(navigator,'serial',{value:serial,configurable:true})
     });
-    await page.goto(process.env.TEST_URL||'http://localhost:8000');
+    await page.goto(process.env.TEST_URL||require('node:url').pathToFileURL(require('node:path').join(__dirname,'index.html')).href);
+    assert.equal(await page.evaluate(()=>window.__tetrisReady),true);
     assert.equal(await page.locator('#observations tr').count(),33);
     await page.locator('#start').click();await page.locator('#pause').click();
     await page.locator('#connect').click();

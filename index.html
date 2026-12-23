@@ -1,4 +1,58 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V4</title><link rel="stylesheet" href="style.css?v=4"></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V4</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Loading lab… If this message remains, serve all extracted files through localhost or GitHub Pages and refresh the page.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V5</title><style>
+body{margin:0;background:#101827;color:#e5edf9;font:15px system-ui}header{background:#19263a;padding:18px 25px}h1{margin:0;font-size:24px}main{max-width:1150px;margin:auto;padding:20px}button,input,select{padding:9px;margin:4px;background:#263950;color:white;border:1px solid #50647d;border-radius:5px}button{cursor:pointer}button:hover{background:#37536f}.tabs button.active{background:#087e9b}.panel{background:#1a283b;padding:17px;border-radius:10px;margin:12px 0}canvas{background:#091321;border:1px solid #50647d;max-width:100%}.row{display:flex;gap:16px;flex-wrap:wrap}.col{flex:1;min-width:310px}.small{font-size:12px;color:#adc0d4}pre{white-space:pre-wrap}label{display:inline-block;margin:4px}#chart{height:160px}.layout{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(260px,1fr);gap:18px}.panel{background:#131e2a;border:1px solid #293b4c}button{background:#203347}#train,#apply,#playpolicy,#save{background:#62dfc3;color:#102b2b;font-weight:bold}label{display:block}input:not([type=file]){box-sizing:border-box;width:95%}h3{margin-top:0}canvas{width:100%;height:auto}#notice{overflow-wrap:anywhere}@media(max-width:750px){.layout{grid-template-columns:1fr}}
+
+/* Pong-inspired game and UART panel */
+header{max-width:1150px;margin:0 auto;background:transparent;padding:24px 20px 8px}
+header h1{font-size:32px;letter-spacing:-1.2px}header span,.muted{color:#98aabf}
+main{padding-top:12px}#tabs{border-bottom:1px solid #293b4c;display:flex;gap:5px}
+#tabs button{margin:0 0 -1px;background:transparent;border-color:transparent;color:#9eb0c3;font-weight:650;border-radius:8px 8px 0 0}
+#tabs button.active{background:transparent;border:1px solid #62dfc3;border-bottom:3px solid #62dfc3;color:#62dfc3}
+.panel{border-radius:12px}.panel h3{margin-bottom:12px;font-size:17px}.play-layout{grid-template-columns:minmax(0,2.4fr) minmax(275px,1fr);gap:16px}
+.game-heading{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:12px;margin:0 0 16px}
+.game-heading strong{display:block;font-size:17px;margin-top:7px;overflow-wrap:anywhere;color:#62dfc3}.game-heading #lines{font-size:25px}.eyebrow{font-size:11px;color:#98aabf;font-weight:700;letter-spacing:1px}
+.button-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.button-row button{margin:0}
+.primary{background:#62dfc3;color:#102b2b;font-weight:700}.primary:hover{background:#8ff3dc}
+button:disabled{opacity:.46;cursor:not-allowed}
+#mode{width:100%;box-sizing:border-box;margin:0}label[for=mode]{margin:0 0 6px;color:#98aabf}
+.serial-state{display:flex;align-items:baseline;gap:8px;overflow-wrap:anywhere}.serial-state:before{content:'';display:inline-block;flex:0 0 8px;height:8px;border-radius:100%;background:#8493a2}.serial-state[data-state=connected]{color:#62dfc3}.serial-state[data-state=connected]:before{background:#62dfc3}.serial-state[data-state=fault]{color:#f8a0a0}.serial-state[data-state=fault]:before{background:#f87171}
+.serial-buttons{display:flex;flex-wrap:wrap;gap:5px}.serial-buttons button{margin:0}
+.serial-counters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.serial-counters div{border:1px solid #293b4c;background:#0d1723;border-radius:7px;padding:10px}.serial-counters span{display:block;color:#98aabf;font-size:12px}.serial-counters strong{display:block;color:#62dfc3;font-size:20px;font-variant-numeric:tabular-nums}
+.serial-monitor label{color:#98aabf;font-size:12px;margin:12px 0 0}.serial-monitor pre{margin:6px 0;padding:10px;background:#091321;border:1px solid #293b4c;border-radius:6px;overflow-wrap:anywhere;min-height:18px;line-height:1.5;color:#d5e7f2}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.section-heading h3{margin:0 0 8px}.pill{border:1px solid #34514f;border-radius:16px;color:#62dfc3;padding:4px 9px;font-size:13px;white-space:nowrap}
+.obs-scroll{max-height:465px;overflow:auto}.obs-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.obs-table th{text-align:left;color:#98aabf;position:sticky;top:0;background:#131e2a}.obs-table th,.obs-table td{padding:8px 5px;border-bottom:1px solid #243345}.obs-table th:not(:first-child),.obs-table td:not(:first-child){text-align:right}.obs-table td:last-child{color:#62dfc3}
+.gravity-control{padding:12px;border:1px solid #293b4c;border-radius:8px}.gravity-control label{display:flex;justify-content:space-between;gap:10px;font-weight:650;margin:0}.gravity-control output{color:#62dfc3;font-weight:500}.gravity-control input[type=range]{width:100%;margin:10px 0 2px;padding:0;accent-color:#62dfc3}.range-labels{display:flex;justify-content:space-between;color:#98aabf;font-size:12px}
+@media(max-width:760px){.play-layout{grid-template-columns:1fr}.game-heading{gap:5px}.game-heading strong{font-size:14px}.serial-counters div{padding:7px}header h1{font-size:26px}}
+
+/* V4: settings come first, side-by-side at desktop widths. */
+[hidden]{display:none!important}
+.version{font-size:14px!important;color:#62dfc3!important;letter-spacing:0;font-weight:600;vertical-align:middle;margin-left:7px}
+.training-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:15px 0 5px}
+.training-heading h2{margin:0 0 5px;font-size:23px}.training-heading p{margin:4px 0;color:#a8bacd}
+.training-heading .notice{font-size:13px;color:#62dfc3;max-width:320px;text-align:right}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.settings-grid>.panel{margin:6px 0 10px;min-width:0}
+.settings-panel{padding:19px}.settings-panel h3{font-size:17px;color:#e5edf9;margin:0 0 15px}
+.network-summary{display:flex;align-items:center;gap:9px;margin:0 0 7px}
+.net-node{display:flex;flex:0 0 auto;flex-direction:column;gap:4px;background:#0d1723;border:1px solid #344758;border-radius:8px;padding:9px 12px;text-align:center;min-width:50px}
+.net-node span{font-size:11px;color:#a0b4c8}.net-node strong{color:#62dfc3;font-size:21px;font-variant-numeric:tabular-nums}
+.net-hidden{flex:1;min-width:0;background:#12302e;border-color:#3e7770}.net-hidden strong{font-size:19px;overflow-wrap:anywhere}.net-arrow{color:#8fa4b5}
+.param-count{font-size:12px;margin:4px 0 15px}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.form-grid label{display:block;color:#a9bbc9;margin:0;font-size:13px;min-width:0}
+.form-grid input:not([type=file]),.form-grid select{display:block;box-sizing:border-box;width:100%;margin:5px 0 0;background:#0f1926;padding:10px;color:#e5edf9}
+.reward-list{display:grid;gap:4px}
+.reward-list label{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:12px;align-items:center;margin:0;padding:7px 0;border-bottom:1px solid #293b4c}
+.reward-list strong,.reward-list small{display:block}.reward-list strong{font-size:14px;font-weight:600}.reward-list small{font-size:11px;color:#a1b2c4;line-height:1.4;margin-top:2px}
+.reward-list input:not([type=file]){width:100%;box-sizing:border-box;margin:0;background:#0f1926;padding:9px;color:#62dfc3;font-variant-numeric:tabular-nums}
+.setting-status{margin:8px 0 0;font-size:12px;color:#62dfc3}.setting-status:empty{display:none}
+.training-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+.configure{border-color:#3c7f76;color:#62dfc3}
+.preview-grid canvas{display:block}
+#boot-status{color:#f5ca7d}
+@media(max-width:800px){.settings-grid{grid-template-columns:1fr;gap:7px}.training-heading{display:block}.training-heading .notice{text-align:left;max-width:none}.training-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.settings-panel{padding:12px}.network-summary{gap:4px}.net-node{padding:7px;min-width:37px}.net-node strong{font-size:16px}.net-hidden strong{font-size:15px}.reward-list label{grid-template-columns:minmax(0,1fr) 75px}}
+
+</style></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V5</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V5… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
 <div class="layout play-layout">
   <div>
     <div class="panel game-panel">
@@ -21,6 +75,7 @@
       <p id="mode-help" class="muted">Use the arrow keys to move and Z/X to rotate.</p>
       <p id="serial-status" role="status" class="serial-state" data-state="disconnected">Serial disconnected</p>
       <div class="serial-buttons"><button id="connect">Connect serial</button><button id="disconnect" disabled>Disconnect</button></div>
+      <p id="serial-environment" class="small"></p>
       <p class="muted">115200 baud · 8-N-1 · Desktop Chrome / Edge · HTTPS or localhost</p>
       <p class="small">FPGA receives 33 comma-separated decimal values and returns one action digit (0–4) followed by LF.</p>
     </div>
@@ -83,4 +138,341 @@
     <section class="panel"><h3>Learned policy preview</h3><canvas id="preview" width="640" height="480"></canvas><p id="previewstats"></p><button id="newpreview">New game</button><button id="playpolicy">Play trained policy</button></section>
     <section class="panel"><h3>Training reward</h3><canvas id="chart" width="640" height="240"></canvas></section>
   </div>
-</section></main><script type="module" src="app.js?v=4"></script></body></html>
+</section></main><script id="boot-script">
+(function(){
+  function showError(message) {
+    var el=document.getElementById("boot-status");
+    if(!el)return;
+    el.hidden=false;
+    el.textContent="Lab startup error: "+message+". Reopen with current desktop Chrome/Edge, or share this exact error.";
+  }
+  window.addEventListener("error",function(e){
+    if(!window.__tetrisReady)showError(e.message||"JavaScript could not execute");
+  });
+  window.__tetrisBootError=showError;
+})();
+</script>
+<script id="lab-script">
+(function(){
+"use strict";
+try{
+const game=(()=>{
+const OBS=33,ACTIONS=['LEFT','RIGHT','ROTATE LEFT','ROTATE RIGHT','STAY'],STAY=4,TICK=100,TRAIN_STEPS=500;const keys={ArrowLeft:0,ArrowRight:1,z:2,x:3,ArrowUp:3};const shapes=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,1,0],[0,1,1]],[[0,1,1],[1,1,0]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]]];
+const defaults={line:5,hole:0.5,height:0.15,over:10,survive:0.01};
+function piece(e){if(!e.bag.length){e.bag=[0,1,2,3,4,5,6];for(let i=6;i>0;i--){let j=Math.floor(Math.random()*(i+1));[e.bag[i],e.bag[j]]=[e.bag[j],e.bag[i]]}}let type=e.bag.pop();return {type,rot:0,m:shapes[type].map(r=>r.slice()),x:3,y:0}}
+function create(){let e={board:Array.from({length:20},()=>Array(10).fill(0)),bag:[],lines:0,t:0,done:false};e.p=piece(e);return e}
+function valid(b,p){return p.m.every((r,y)=>r.every((v,x)=>!v||(p.x+x>=0&&p.x+x<10&&p.y+y<20&&(p.y+y<0||!b[p.y+y][p.x+x]))))}
+function rotate(m,clockwise){let n=m[0].map((_,i)=>m.map(r=>r[i]));return clockwise?n.map(r=>r.reverse()):n.reverse()}
+function features(e){let heights=Array(10).fill(0),holes=Array(10).fill(0);for(let x=0;x<10;x++){let seen=false;for(let y=0;y<20;y++){if(e.board[y][x]){if(!seen)heights[x]=20-y;seen=true}else if(seen)holes[x]++}}return {heights,holes}}
+// Preserve the V2 observation order and normalization for existing checkpoints.
+const OBS_NAMES=[...['I','O','T','S','Z','J','L'].map(p=>'Piece '+p),'Piece X','Piece Y',...['0°','90°','180°','270°'].map(r=>'Rotation '+r),...Array.from({length:10},(_,i)=>'Column '+i+' height'),...Array.from({length:10},(_,i)=>'Column '+i+' holes')];
+const OBS_MAX=[...Array(7).fill(1),9,19,...Array(4).fill(1),...Array(20).fill(20)];
+function rawObs(e){let {heights,holes}=features(e);return [...Array.from({length:7},(_,i)=>+(e.p.type===i)),e.p.x,e.p.y,...Array.from({length:4},(_,i)=>+(e.p.rot===i)),...heights,...holes]}
+function uartObs(e){return rawObs(e).map((v,i)=>Math.round(255*Math.max(0,Math.min(1,v/OBS_MAX[i]))))}
+function obs(e){return uartObs(e).map(q=>q/255)}
+function step(e,a,w=defaults,gravity=5){if(e.done)return {env:e,reward:0,done:true};e={...e,bag:e.bag.slice(),board:e.board.map(r=>r.slice()),p:{...e.p},t:e.t+1};let old=features(e),p={...e.p};if(a===0)p.x--;if(a===1)p.x++;if(a===2||a===3){p.m=rotate(p.m,a===3);p.rot=(p.rot+(a===3?1:3))%4}if(valid(e.board,p))e.p=p;let reward=w.survive;if(e.t%gravity===0){p={...e.p,y:e.p.y+1};if(valid(e.board,p))e.p=p;else{e.p.m.forEach((r,y)=>r.forEach((v,x)=>{if(v)e.board[e.p.y+y][e.p.x+x]=1}));let remaining=e.board.filter(r=>r.some(v=>!v)),cleared=20-remaining.length;e.board=[...Array.from({length:cleared},()=>Array(10).fill(0)),...remaining];e.lines+=cleared;reward+=cleared*cleared*w.line;e.p=piece(e);if(!valid(e.board,e.p)){e.done=true;reward-=w.over}let next=features(e),sum=a=>a.reduce((x,y)=>x+y,0);reward-=w.hole*(sum(next.holes)-sum(old.holes))+w.height*(sum(next.heights)-sum(old.heights))}}return {env:e,reward,done:e.done}}
+function draw(c,e){c.fillStyle='#091321';c.fillRect(0,0,640,480);let s=22,ox=210,oy=20;for(let y=0;y<20;y++)for(let x=0;x<10;x++){c.fillStyle=e.board[y][x]?'#39c6ae':'#1b2b42';c.fillRect(ox+x*s,oy+y*s,s-1,s-1)}c.fillStyle='#f5bb50';e.p.m.forEach((r,y)=>r.forEach((v,x)=>{if(v&&e.p.y+y>=0)c.fillRect(ox+(e.p.x+x)*s,oy+(e.p.y+y)*s,s-1,s-1)}));c.fillStyle='#fff';c.font='20px system-ui';c.fillText('Lines: '+e.lines,15,40);if(e.done)c.fillText('GAME OVER',440,80)}function stats(e){return `Lines cleared: ${e.lines}; ticks: ${e.t}; ${e.done?'Game over':'Playing'}`}
+
+return {OBS,ACTIONS,STAY,TICK,TRAIN_STEPS,keys,defaults,OBS_NAMES,OBS_MAX,rawObs,uartObs,obs,create,step,draw,stats};
+})();
+const ppo=(()=>{
+class Net {
+ constructor(d,h,a){this.d=d;this.h=h;this.a=a;this.layers=[d,...(Array.isArray(h)?h:[h,h]),a+1];this.W=[];this.B=[];for(let l=0;l<this.layers.length-1;l++){let n=this.layers[l]*this.layers[l+1];this.W.push(Array.from({length:n},()=> (Math.random()-.5)*Math.sqrt(8/this.layers[l])));this.B.push(Array(this.layers[l+1]).fill(0))}}
+ forward(x){let acts=[x],pre=[];for(let l=0;l<this.layers.length-1;l++){let y=this.B[l].map((b,j)=>{let s=b;for(let i=0;i<acts[l].length;i++)s+=acts[l][i]*this.W[l][j*acts[l].length+i];return s});pre.push(y);acts.push(l===this.layers.length-2?y:y.map(v=>Math.max(0,v)))}let logits=acts.at(-1).slice(0,this.a),m=Math.max(...logits),e=logits.map(v=>Math.exp(v-m)),sum=e.reduce((a,b)=>a+b,0);return {acts,pre,p:e.map(v=>v/sum),v:acts.at(-1)[this.a]}}
+ act(x){let z=this.forward(x),r=Math.random(),a=z.p.length-1;for(let i=0;i<z.p.length;i++){r-=z.p[i];if(r<=0){a=i;break}}return {a,logp:Math.log(Math.max(1e-9,z.p[a])),v:z.v}}
+ greedy(x){let p=this.forward(x).p;return p.indexOf(Math.max(...p))}
+ gradient(x,dout){let z=this.forward(x),dw=this.W.map(w=>w.map(()=>0)),db=this.B.map(b=>b.map(()=>0)),delta=dout;for(let l=this.layers.length-2;l>=0;l--){let input=z.acts[l];for(let j=0;j<delta.length;j++){db[l][j]+=delta[j];for(let i=0;i<input.length;i++)dw[l][j*input.length+i]+=delta[j]*input[i]}if(l){let nd=Array(this.layers[l]).fill(0);for(let i=0;i<nd.length;i++){for(let j=0;j<delta.length;j++)nd[i]+=this.W[l][j*nd.length+i]*delta[j];if(z.pre[l-1][i]<=0)nd[i]=0}delta=nd}}return {dw,db}}
+ update(batch,epochs=3,lr=.0007){let adv=batch.map(t=>t.adv),mean=adv.reduce((a,b)=>a+b,0)/adv.length,sd=Math.sqrt(adv.reduce((a,b)=>a+(b-mean)**2,0)/adv.length+1e-8);for(let ep=0;ep<epochs;ep++){for(let k=0;k<batch.length;k++){let t=batch[(k+Math.floor(Math.random()*batch.length))%batch.length],z=this.forward(t.x),ratio=z.p[t.a]/Math.exp(t.logp),A=(t.adv-mean)/sd,active=(A>=0?ratio<=1.2:ratio>=.8),coef=active?-A*ratio:0;let dout=Array(this.a+1).fill(0);for(let j=0;j<this.a;j++)dout[j]=coef*((j===t.a?1:0)-z.p[j]);dout[this.a]=.5*(z.v-t.ret);let g=this.gradient(t.x,dout);for(let l=0;l<this.layers.length-1;l++){for(let j=0;j<this.W[l].length;j++)this.W[l][j]-=lr*Math.max(-5,Math.min(5,g.dw[l][j]));for(let j=0;j<this.B[l].length;j++)this.B[l][j]-=lr*Math.max(-5,Math.min(5,g.db[l][j]))}}}}
+ toJSON(){return {architecture:this.layers.slice(),weights:this.W.map(a=>a.slice()),biases:this.B.map(a=>a.slice()),actionCount:this.a}}
+ load(o){if(JSON.stringify(o.architecture)!==JSON.stringify(this.layers))throw Error('Architecture mismatch');this.W=o.weights;this.B=o.biases}
+}
+function gae(traj,gamma=.99,lambda=.95,bootstrap=0){let ga=0,next=bootstrap;for(let i=traj.length-1;i>=0;i--){let t=traj[i],nonterminal=t.done?0:1,delta=t.r+gamma*next*nonterminal-t.v;ga=delta+gamma*lambda*nonterminal*ga;t.adv=ga;t.ret=ga+t.v;next=t.v}return traj}
+function exportQ(net){let p=net.toJSON();return {format:'signed Q8.8',architecture:[...p.architecture.slice(0,-1),net.a],weights:p.weights.map((w,i)=>(i===p.weights.length-1?w.slice(0,net.a*p.architecture.at(-2)):w).map(v=>Math.max(-32768,Math.min(32767,Math.round(v*256))))),biases:p.biases.map((w,i)=>(i===p.biases.length-1?w.slice(0,net.a):w).map(v=>Math.max(-32768,Math.min(32767,Math.round(v*256))))),note:'Input features must be reproduced identically on FPGA. RTL implementation is not included.'}}
+
+return {Net,gae,exportQ};
+})();
+const uart=(()=>{
+// Browser-side UART transport. Deliberately matches the Pong lab's ASCII framing.
+const SERIAL = Object.freeze({baudRate:115200,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
+const TIMEOUT_MS=200;
+function encodeObservations(bytes){
+  if(!Array.isArray(bytes)||bytes.length!==33||bytes.some(n=>!Number.isInteger(n)||n<0||n>255))throw new Error('Expected exactly 33 unsigned bytes');
+  return bytes.join(',')+'\n';
+}
+class SerialController{
+  constructor(onChange=()=>{},timeout=TIMEOUT_MS){
+    this.onChange=onChange;this.timeout=timeout;this.state='disconnected';this.message='Serial disconnected';
+    this.tx=0;this.rx=0;this.invalid=0;this.lastTx='';this.lastRx='';this.pending=null;this.line='';this.overflow=false;
+  }
+  notify(){this.onChange(this)}
+  get ready(){return this.state==='connected'&&!this.pending}
+  setState(state,message){this.state=state;this.message=message;this.notify()}
+  async connect(api=globalThis.navigator?.serial){
+    if(this.state!=='disconnected')return;
+    if(!api)throw new Error('Web Serial is unavailable. Use desktop Chrome or Edge on HTTPS or localhost.');
+    this.setState('connecting','Choose your USB-UART adapter…');
+    try{
+      this.port=await api.requestPort();
+      await this.port.open(SERIAL);
+      this.reader=this.port.readable.getReader();
+      this.writer=this.port.writable.getWriter();
+      this.tx=0;this.rx=0;this.invalid=0;this.lastTx='';this.lastRx='';this.line='';this.overflow=false;
+      this.setState('connected','Serial connected');
+      this.readTask=this.readLoop(this.reader);
+    }catch(err){
+      await this.cleanup();
+      this.setState('disconnected','Serial disconnected');
+      throw err;
+    }
+  }
+  async readLoop(reader){
+    try{
+      while(this.state==='connected'){
+        const {value,done}=await reader.read();
+        if(done){if(this.state==='connected')this.fail('Serial device disconnected. Reconnect to continue.');break}
+        if(value)this.receive(value);
+      }
+    }catch(err){
+      if(this.state==='connected')this.fail('Serial read failed: '+err.message);
+    }
+  }
+  receive(bytes){
+    for(const byte of bytes){
+      if(byte===10){
+        const line=this.line.endsWith('\r')?this.line.slice(0,-1):this.line;
+        const valid=!this.overflow&&/^[0-4]$/.test(line);
+        this.line='';this.overflow=false;
+        if(!valid||!this.pending||this.state!=='connected'){
+          this.invalid++;this.notify();continue;
+        }
+        const p=this.pending;
+        this.pending=null;clearTimeout(p.timer);
+        this.rx++;this.lastRx=line;this.notify();p.resolve(Number(line));
+      }else if(!this.overflow){
+        if(this.line.length>=16){this.overflow=true;this.line=''}
+        else this.line+=String.fromCharCode(byte);
+      }
+    }
+  }
+  request(bytes){
+    if(!this.ready)return Promise.reject(new Error('Serial not ready'));
+    const packet=encodeObservations(bytes);
+    return new Promise((resolve,reject)=>{
+      const p={resolve,reject,timer:setTimeout(()=>this.fail('No valid FPGA reply within '+this.timeout+' ms. Disconnect and reconnect.'),this.timeout)};
+      this.pending=p;this.tx++;this.lastTx=packet.trimEnd();this.notify();
+      try{Promise.resolve(this.writer.write(new TextEncoder().encode(packet))).catch(err=>{if(this.state==='connected')this.fail('Serial write failed: '+err.message)})}
+      catch(err){this.fail('Serial write failed: '+err.message)}
+    });
+  }
+  rejectPending(message){
+    if(this.pending){const p=this.pending;this.pending=null;clearTimeout(p.timer);p.reject(new Error(message))}
+  }
+  fail(message){
+    if(this.state!=='connected')return;
+    this.rejectPending(message);this.setState('fault',message);
+  }
+  async cleanup(){
+    // Cancelling/aborting streams releases any outstanding USB I/O. No new request during cleanup.
+    if(this.reader){try{await this.reader.cancel()}catch{}}
+    if(this.writer){try{await this.writer.abort()}catch{}}
+    if(this.readTask){try{await this.readTask}catch{}}
+    if(this.reader){try{this.reader.releaseLock()}catch{}}
+    if(this.writer){try{this.writer.releaseLock()}catch{}}
+    this.reader=null;this.writer=null;this.readTask=null;
+    const port=this.port;this.port=null;
+    if(port){try{await port.close()}catch{}}
+  }
+  async disconnect(){
+    if(this.state==='disconnected'||this.state==='connecting'||this.state==='disconnecting')return;
+    this.rejectPending('Serial disconnected');
+    this.setState('disconnecting','Disconnecting…');
+    await this.cleanup();
+    this.setState('disconnected','Serial disconnected');
+  }
+}
+
+return {SERIAL,TIMEOUT_MS,encodeObservations,SerialController};
+})();
+const {Net,gae,exportQ}=ppo;
+const {SerialController}=uart;
+
+const $=id=>document.getElementById(id);let hidden=[16,16],net=new Net(33,hidden,5),env=game.create(),preview=game.create(),trainEnv=game.create(),running=false,training=false,history=[],updates=0,weights={...game.defaults},pending=4;const notice=(s,section)=>{$('notice').textContent=s;if(section)$(''+section+'-notice').textContent=s};const gravity=()=>Math.max(1,Math.round(Number($('gravity').value)/100)||5);const draw=(id,e)=>game.draw($(id).getContext('2d'),e);// The observation display uses the exact same bytes consumed by the PPO actor.
+const observationRows=game.OBS_NAMES.map((name,i)=>{
+  const row=document.createElement('tr');
+  for(const value of [i+' · '+name,'—','—']){
+    const cell=document.createElement('td');cell.textContent=value;row.append(cell);
+  }
+  $('observations').append(row);return row;
+});
+function render(){
+  draw('game',env);$('stats').textContent=game.stats(env);$('lines').textContent=env.lines;
+  const raw=game.rawObs(env),q=game.uartObs(env);
+  observationRows.forEach((row,i)=>{row.children[1].textContent=raw[i];row.children[2].textContent=q[i]});
+}
+let session=0,started=false,lastAction=game.STAY;
+const mode=()=>$('mode').value;
+const setGameStatus=message=>$('status').textContent=message;
+function pauseGame(message='Paused'){running=false;pending=game.STAY;session++;setGameStatus(message)}
+const serial=new SerialController(s=>{
+  $('serial-status').textContent=s.message;$('serial-status').dataset.state=s.state;
+  $('connect').disabled=s.state!=='disconnected';$('disconnect').disabled=!['connected','fault'].includes(s.state);
+  $('serial-tx').textContent=s.tx;$('serial-rx').textContent=s.rx;$('serial-invalid').textContent=s.invalid;
+  $('last-tx').textContent=s.lastTx||'—';
+  $('last-rx').textContent=s.lastRx!==''?s.lastRx+' · '+game.ACTIONS[Number(s.lastRx)]:'—';
+  if(s.state==='fault'&&mode()==='fpga')pauseGame('Serial error');
+});
+serial.notify();
+const help={manual:'Use ← / → to move, Z / X to rotate. Gravity drops the piece automatically.',ai:'The trained PPO actor runs in the browser using all 33 observations.',fpga:'The browser sends observations to the DE10-Lite. The FPGA calculates the actor output and sends one action back.'};
+function updateMode(){pauseGame(started?'Paused':'Ready');$('mode-help').textContent=help[mode()];document.querySelectorAll('#controls button').forEach(b=>b.disabled=mode()!=='manual')}
+function validStart(){
+  if(mode()==='fpga'&&serial.state!=='connected'){
+    setGameStatus('Connect serial first');return false;
+  }
+  if(mode()==='fpga'&&serial.pending){
+    setGameStatus('Waiting for previous reply');return false;
+  }
+  return true;
+}
+$('connect').onclick=async()=>{
+  pauseGame('Connecting');
+  try{
+    if(!serialAPI)throw new Error("USB-UART unavailable here. Open using desktop Chrome or Edge on HTTPS or localhost.");
+    await serial.connect(serialAPI);
+    if(serial.state==='connected'){$('mode').value='fpga';updateMode();setGameStatus('FPGA ready')}
+  }catch(err){
+    setGameStatus('Not connected');
+    $('serial-status').textContent=err.name==='NotFoundError'?'No port selected.':err.message;
+  }
+};
+$('disconnect').onclick=async()=>{if(mode()==='fpga')pauseGame('Disconnected');await serial.disconnect()};
+// Some file URLs, embedded browsers, or restricted contexts do not expose
+// Web Serial (or throw when reading it). This must not prevent the lab from starting.
+let serialAPI;
+try{serialAPI=globalThis.navigator?.serial}catch{}
+if(serialAPI?.addEventListener){
+  serialAPI.addEventListener('disconnect',ev=>{if(ev.target===serial.port||ev.port===serial.port)serial.fail('USB-UART adapter removed. Reconnect to continue.')});
+}
+if(!serialAPI)$('serial-environment').textContent='Manual play and training work here. For USB-UART, use desktop Chrome or Edge on HTTPS or localhost.';
+
+const playGravity=()=>Math.round(Number($('game-gravity').value)/game.TICK);
+$('game-gravity').oninput=()=>$('gravity-display').textContent=$('game-gravity').value+' ms / row';
+function applyAction(action){
+  lastAction=action;$('action-display').textContent=game.ACTIONS[action];
+  const t=game.step(env,action,weights,playGravity());
+  env=t.env;render();
+  if(t.done)pauseGame('Game over');
+}
+function chart(){let c=$('chart'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.strokeStyle='#62dfc3';x.beginPath();let lo=Math.min(...history),hi=Math.max(...history);history.forEach((v,i)=>{let a=10+i/Math.max(1,history.length-1)*(c.width-20),b=c.height-10-(v-lo)/(hi-lo||1)*(c.height-20);i?x.lineTo(a,b):x.moveTo(a,b)});x.stroke();$('progress').textContent=`${updates} PPO updates · last rollout reward ${history.at(-1)?.toFixed(2)??'—'}`;$('arch').textContent=`Actor: 33 → ${hidden.join(' → ')} → 5 | Critic: shared trunk → 1 | Actor parameters: ${[33,...hidden].reduce((s,n,i)=>s+(n+1)*[...hidden,5][i],0)}`}
+$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.tab!=='play')pauseGame(started?'Paused':'Ready');
+  else if(training)training=false;
+  document.querySelectorAll('.tab').forEach(t=>t.hidden=t.id!==b.dataset.tab);
+  $('tabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
+});
+$('start').onclick=()=>{
+  if(!validStart())return;
+  session++;env=game.create();pending=game.STAY;lastAction=game.STAY;
+  $('action-display').textContent=game.ACTIONS[lastAction];started=true;running=true;setGameStatus('Playing');render();
+};
+$('pause').onclick=()=>{
+  if(running){pauseGame();return}
+  if(!started||env.done||!validStart())return;
+  session++;pending=game.STAY;running=true;setGameStatus('Playing');
+};
+$('mode').onchange=updateMode;
+for(let i=0;i<5;i++){let b=document.createElement('button');b.textContent=game.ACTIONS[i];b.onclick=()=>{if(running&&mode()==='manual')pending=i};$('controls').append(b)}
+window.addEventListener('keydown',e=>{
+  if(e.target?.matches?.('input,select,textarea,button')||$('play').hidden)return;
+  let a=game.keys[e.key.toLowerCase()]??game.keys[e.key];
+  if(a!==undefined&&running&&mode()==='manual'){e.preventDefault();pending=a}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pauseGame()});
+setInterval(()=>{
+  if(running){
+    if(mode()==='fpga'){
+      if(serial.ready){
+        // Each validated reply advances exactly ONE tick. Do not reuse a stale movement
+        // or rotation. A delayed response cannot affect a restarted/paused game.
+        const requestSession=session;
+        serial.request(game.uartObs(env)).then(action=>{
+          if(running&&session===requestSession&&mode()==='fpga')applyAction(action);
+        }).catch(()=>{if(running&&session===requestSession&&mode()==='fpga')pauseGame('Serial error')});
+      }else if(serial.state!=='connected')pauseGame('Serial error');
+    }else{applyAction(mode()==='ai'?net.greedy(game.obs(env)):pending);pending=game.STAY}
+  }
+  if(!$('rl').hidden){
+    if(preview.done)preview=game.create();
+    preview=game.step(preview,net.greedy(game.obs(preview)),weights,gravity()).env;
+    draw('preview',preview);$('previewstats').textContent=game.stats(preview)
+  }
+},game.TICK);
+$('newpreview').onclick=()=>preview=game.create();
+$('playpolicy').onclick=()=>{$('mode').value='ai';updateMode();$('tabs').querySelector('[data-tab=play]').click();$('start').click()};
+updateMode();
+// Configuration is visible in the initial HTML and edited directly using per-layer controls.
+const presets=['4,4','8,8','16,16','16,32','32,32','64,64'];
+const layerFields=Array.from({length:4},(_,i)=>$('layer-'+(i+1)));
+const layerRows=Array.from({length:4},(_,i)=>$('layer-row-'+(i+1)));
+function validHidden(h){return Array.isArray(h)&&h.length>=1&&h.length<=4&&h.every(n=>Number.isInteger(n)&&n>=2&&n<=128)}
+function actorParams(h){return [33,...h].reduce((sum,n,i)=>sum+(n+1)*[...h,5][i],0)}
+function proposedHidden(){
+  return layerFields.slice(0,Number($('layer-count').value)).map(input=>input.value===''?NaN:Number(input.value));
+}
+function refreshArchitecture(){
+  const count=Number($('layer-count').value),h=proposedHidden();
+  layerRows.forEach((row,i)=>row.hidden=i>=count);
+  $('preset').value=presets.includes(h.join(','))?h.join(','):'';
+  if(!validHidden(h)){
+    $('pending-hidden').textContent='Invalid';
+    $('pending-params').textContent='Enter 2–128 neurons per layer.';
+    return;
+  }
+  const params=actorParams(h);
+  $('pending-hidden').textContent=h.join(' → ');
+  $('pending-params').textContent=params.toLocaleString()+' actor parameters · '+(params*2).toLocaleString()+' bytes in Q8.8';
+  $('architecture-status').textContent=h.join(',')===hidden.join(',')?'Current architecture':'Proposed configuration — click Build new network to apply.';
+}
+function setProposed(h){
+  $('layer-count').value=String(h.length);
+  layerFields.forEach((field,i)=>field.value=String(h[i]??16));
+  refreshArchitecture();
+}
+function sync(){
+  for(const k of Object.keys(game.defaults))$('r_'+k).value=weights[k];
+  setProposed(hidden);$('reward-status').textContent='Current applied rewards';chart();
+}
+function idle(){if(training){notice('Pause training first.');return false}return true}
+$('preset').onchange=()=>{if($('preset').value)setProposed($('preset').value.split(',').map(Number))};
+$('layer-count').onchange=refreshArchitecture;
+layerFields.forEach(field=>field.oninput=refreshArchitecture);
+$('build').onclick=()=>{
+  if(!idle())return;
+  const h=proposedHidden();
+  if(!validHidden(h)){$('architecture-status').textContent='Use 1–4 layers of 2–128 neurons.';return}
+  if(!confirm('Discard current network and training history?'))return;
+  hidden=h;net=new Net(33,h,5);history=[];updates=0;trainEnv=game.create();setProposed(hidden);chart();
+  $('architecture-status').textContent='New network initialized: 33 → '+h.join(' → ')+' → 5';notice('New network initialized');
+};
+$('reward-defaults').onclick=()=>{
+  for(const k of Object.keys(game.defaults))$('r_'+k).value=game.defaults[k];
+  $('reward-status').textContent='Defaults entered — click Apply rewards to use them.';
+};
+for(const k of Object.keys(game.defaults))$('r_'+k).oninput=()=>$('reward-status').textContent='Edited values — click Apply rewards to use them.';
+$('apply').onclick=()=>{
+  if(!idle())return;
+  const w=Object.fromEntries(Object.keys(game.defaults).map(k=>[k,$('r_'+k).value===''?NaN:Number($('r_'+k).value)]));
+  if(Object.values(w).some(v=>!Number.isFinite(v)||v<0||v>100)){$('reward-status').textContent='Rewards must be between 0 and 100.';return}
+  weights=w;history=[];chart();$('reward-status').textContent='Rewards applied; weights retained';notice('Rewards applied; weights retained');
+};
+$('configure-ppo').onclick=()=>$('tabs').querySelector('[data-tab=rl]').click();
+$('train').onclick=async()=>{if(training)return;if(proposedHidden().join(',')!==hidden.join(',')){notice('Build the proposed network or restore the current architecture first.','training');return}if(Object.keys(game.defaults).some(k=>$('r_'+k).value===''||Number($('r_'+k).value)!==weights[k])){notice('Apply the edited rewards before training.','training');return}let n=Number($('updates').value),lr=Number($('lr').value);if(!Number.isInteger(n)||n<1||n>10000||!(lr>0&&lr<=.01))return notice('Invalid updates or learning rate','training');training=true;$('train').disabled=true;let g=gravity();try{for(let u=0;u<n&&training;u++){let traj=[],reward=0;for(let k=0;k<500;k++){let x=game.obs(trainEnv),act=net.act(x),t=game.step(trainEnv,act.a,weights,g);traj.push({x,...act,r:t.reward,done:t.done});reward+=t.reward;trainEnv=t.done?game.create():t.env}gae(traj,.99,.95,net.forward(game.obs(trainEnv)).v);net.update(traj,3,lr);updates++;history.push(reward);if(history.length>500)history.shift();chart();await new Promise(r=>setTimeout(r,0))}}finally{training=false;$('train').disabled=false;notice('Training paused or complete','training')}};$('stop').onclick=()=>training=false;
+function checkpoint(){return {version:2,hidden,network:net.toJSON(),weights,history,updates,lr:Number($('lr').value),gravity:Number($('gravity').value)}}function load(c){if(!idle())return;if(c.version!==2||!validHidden(c.hidden))throw Error('Incompatible checkpoint');let n=new Net(33,c.hidden,5);if(JSON.stringify(c.network.architecture)!==JSON.stringify(n.layers)||!['weights','biases'].every((k)=>Array.isArray(c.network[k])&&c.network[k].length===n.W.length&&c.network[k].every((a,i)=>Array.isArray(a)&&a.length===(k==='weights'?n.W[i]:n.B[i]).length&&a.every(Number.isFinite))))throw Error('Invalid network');if(!Object.keys(game.defaults).every(k=>Number.isFinite(c.weights?.[k])&&c.weights[k]>=0&&c.weights[k]<=100)||!Array.isArray(c.history)||!c.history.every(Number.isFinite)||!Number.isInteger(c.updates)||c.updates<0)throw Error('Invalid checkpoint metadata');n.load(c.network);net=n;hidden=c.hidden;weights=c.weights;history=c.history.slice(-500);updates=c.updates;$('lr').value=c.lr;$('gravity').value=c.gravity;trainEnv=game.create();sync();notice('Checkpoint loaded; ready to continue training','checkpoint')}
+function download(name,data){let url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('save').onclick=()=>download('tetris-checkpoint.json',checkpoint());$('load').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()))}catch(err){notice(err.message)}e.target.value=''};$('local').onclick=()=>{try{localStorage.setItem('tetris-ppo-v2',JSON.stringify(checkpoint()));notice('Saved in browser','checkpoint')}catch(e){notice(e.message)}};$('restore').onclick=()=>{try{load(JSON.parse(localStorage.getItem('tetris-ppo-v2')||'null'))}catch(e){notice('No valid browser checkpoint: '+e.message,'checkpoint')}};$('export').onclick=()=>{let p=net.toJSON();p.architecture[p.architecture.length-1]=5;p.weights[p.weights.length-1]=p.weights.at(-1).slice(0,5*hidden.at(-1));p.biases[p.biases.length-1]=p.biases.at(-1).slice(0,5);download('tetris-actor.json',p)};$('qexport').onclick=()=>download('tetris-actor-q8_8.json',exportQ(net));render();sync();$('boot-status').hidden=true;
+
+window.__tetrisReady=true;
+}catch(error){
+  window.__tetrisBootError(error && error.message ? error.message : String(error));
+  console.error("FPGA Tetris startup failed",error);
+}
+})();
+</script></body></html>

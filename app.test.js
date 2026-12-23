@@ -1,6 +1,7 @@
 // DOM/Web Serial integration smoke test without browser binaries or hardware.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {Script} from 'node:vm';
 const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 class Element {
   constructor(id=''){this.id=id;this.children=[];this.dataset={};this.value='';this.disabled=false;this.hidden=false;this.textContent='';this.classList={toggle(){}}}
@@ -28,18 +29,35 @@ const fakeSerial={async requestPort(){
     open:async()=>{opened++},close:async()=>{closed++}
   }
 },addEventListener(){}};
-Object.defineProperty(globalThis,'navigator',{value:{serial:fakeSerial},configurable:true});
-await import('./app.js');
+const blocked=process.argv.includes('--serial-blocked');
+const nav=blocked?Object.defineProperty({},'serial',{get(){throw new Error('Serial disabled by browser security policy')}}):{serial:fakeSerial};
+Object.defineProperty(globalThis,'navigator',{value:nav,configurable:true});
+// Execute the actual delivered index.html's inline scripts, not app.js source.
+assert(!/<script[^>]*\bsrc=|<link[^>]*rel="stylesheet"/i.test(html),'Offline HTML must have no external JS or CSS');
+const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
+assert.equal(scripts.length,2);
+scripts.forEach((script,i)=>new Script(script,{filename:'index-inline-'+i+'.js'}).runInThisContext());
+assert.equal(window.__tetrisReady,true,$('boot-status').textContent);
+assert.equal($('boot-status').hidden,true);
+
 const flush=()=>new Promise(r=>setImmediate(r));
 assert.equal($('observations').children.length,33);
 $('start').click();tick();assert.match($('stats').textContent,/ticks: 1/);
 $('pause').click();tick();assert.match($('stats').textContent,/ticks: 1/);
+if(!blocked){
 await $('connect').click();assert.equal(opened,1);assert.equal($('mode').value,'fpga');assert.equal($('serial-status').dataset.state,'connected');
 $('start').click();tick();await flush();assert.match($('stats').textContent,/ticks: 1/);assert.equal($('action-display').textContent,'ROTATE RIGHT');assert.equal(packets[0].trim().split(',').length,33);assert.equal($('serial-rx').textContent,1);
 $('pause').click();tick();assert.equal(packets.length,1);
 $('pause').click();respond=false;tick();await new Promise(r=>setTimeout(r,230));assert.equal($('serial-status').dataset.state,'fault');assert.equal($('status').textContent,'Serial error');assert.match($('stats').textContent,/ticks: 1/);
 await $('disconnect').click();assert.equal(closed,1);assert.equal($('serial-status').dataset.state,'disconnected');
 await $('connect').click();assert.equal(opened,2);await $('disconnect').click();
+}else{
+  assert.match($('serial-environment').textContent,/Manual play and training work/);
+  await $('connect').click();assert.match($('serial-status').textContent,/USB-UART unavailable/);
+  assert.equal($('status').textContent,'Not connected');
+  $('start').click();tick();assert.match($('stats').textContent,/ticks: 1/);
+  $('pause').click();
+}
 $('configure-ppo').click();assert.equal($('rl').hidden,false);assert.equal($('play').hidden,true);
 // Both configuration panels are present in the static HTML above training.
 assert(html.indexOf('id="architecture-title"')<html.indexOf('id="train"'));
@@ -59,4 +77,4 @@ $('layer-count').value='3';$('layer-count').onchange();assert.equal($('layer-row
 $('layer-3').value='12';$('layer-3').oninput();assert.match($('pending-hidden').textContent,/4 → 4 → 12/);
 $('reward-defaults').click();assert.equal($('r_line').value,5);
 $('restore').click();assert.match($('notice').textContent,/Checkpoint loaded/);assert.equal($('layer-count').value,'2');assert.equal($('layer-row-3').hidden,true);assert.equal(Number($('r_line').value),7);
-console.log('Mock DOM integration passed: gameplay, serial action, pause, timeout, reconnect, reward editor, PPO update and checkpoint.');
+console.log('Exact standalone HTML integration passed: '+(blocked?'restricted Web Serial does not block startup or training':'gameplay, mock serial action, pause, timeout and reconnect')+', reward editor, PPO update and checkpoint.');
