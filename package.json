@@ -1,7 +1,1 @@
-{
-  "type": "module",
-  "scripts": {
-    "test": "node build.mjs && node test.js && node serial.test.js && node app.test.js && node app.test.js --serial-blocked",
-    "build": "node build.mjs"
-  }
-}
+{"type":"module","scripts":{"build":"node build.mjs","test":"node build.mjs && node test.js && node app.test.js && node app.test.js --serial-blocked"}}

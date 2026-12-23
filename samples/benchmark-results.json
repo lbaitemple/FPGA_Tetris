@@ -1,0 +1,226 @@
+{
+  "seed": 42,
+  "architecture": [
+    5,
+    16,
+    16,
+    3
+  ],
+  "updates": 400,
+  "config": {
+    "guide": 2,
+    "practice": 75,
+    "entropy": 0.02
+  },
+  "base": {
+    "reward": -20.883333333333336,
+    "wins": 0,
+    "draws": 0,
+    "matches": 12,
+    "returns": 14,
+    "misses": 36,
+    "shotHits": 7,
+    "shotCount": 48,
+    "update": 0
+  },
+  "evalFloat": {
+    "reward": -9.900000000000015,
+    "wins": 0,
+    "draws": 9,
+    "matches": 12,
+    "returns": 82,
+    "misses": 5,
+    "shotHits": 35,
+    "shotCount": 48,
+    "update": 400
+  },
+  "evalFixed": {
+    "reward": -7.5666666666666815,
+    "wins": 1,
+    "draws": 8,
+    "matches": 12,
+    "returns": 82,
+    "misses": 6,
+    "shotHits": 35,
+    "shotCount": 48,
+    "update": 400
+  },
+  "checks": [
+    {
+      "reward": -20.89166666666667,
+      "wins": 0,
+      "draws": 0,
+      "matches": 12,
+      "returns": 13,
+      "misses": 36,
+      "shotHits": 15,
+      "shotCount": 48,
+      "update": 25
+    },
+    {
+      "reward": -19.21666666666668,
+      "wins": 0,
+      "draws": 0,
+      "matches": 12,
+      "returns": 54,
+      "misses": 28,
+      "shotHits": 27,
+      "shotCount": 48,
+      "update": 50
+    },
+    {
+      "reward": -19.800000000000008,
+      "wins": 0,
+      "draws": 0,
+      "matches": 12,
+      "returns": 44,
+      "misses": 31,
+      "shotHits": 22,
+      "shotCount": 48,
+      "update": 75
+    },
+    {
+      "reward": -14.741666666666681,
+      "wins": 0,
+      "draws": 5,
+      "matches": 12,
+      "returns": 61,
+      "misses": 19,
+      "shotHits": 24,
+      "shotCount": 48,
+      "update": 100
+    },
+    {
+      "reward": -15.133333333333352,
+      "wins": 0,
+      "draws": 3,
+      "matches": 12,
+      "returns": 74,
+      "misses": 15,
+      "shotHits": 28,
+      "shotCount": 48,
+      "update": 125
+    },
+    {
+      "reward": -12.508333333333352,
+      "wins": 0,
+      "draws": 6,
+      "matches": 12,
+      "returns": 79,
+      "misses": 10,
+      "shotHits": 27,
+      "shotCount": 48,
+      "update": 150
+    },
+    {
+      "reward": -11.566666666666679,
+      "wins": 0,
+      "draws": 7,
+      "matches": 12,
+      "returns": 82,
+      "misses": 8,
+      "shotHits": 31,
+      "shotCount": 48,
+      "update": 175
+    },
+    {
+      "reward": -16.216666666666686,
+      "wins": 0,
+      "draws": 2,
+      "matches": 12,
+      "returns": 74,
+      "misses": 18,
+      "shotHits": 28,
+      "shotCount": 48,
+      "update": 200
+    },
+    {
+      "reward": -17.925000000000015,
+      "wins": 0,
+      "draws": 1,
+      "matches": 12,
+      "returns": 59,
+      "misses": 24,
+      "shotHits": 28,
+      "shotCount": 48,
+      "update": 225
+    },
+    {
+      "reward": -15.641666666666687,
+      "wins": 0,
+      "draws": 3,
+      "matches": 12,
+      "returns": 73,
+      "misses": 18,
+      "shotHits": 25,
+      "shotCount": 48,
+      "update": 250
+    },
+    {
+      "reward": -16.441666666666688,
+      "wins": 0,
+      "draws": 2,
+      "matches": 12,
+      "returns": 67,
+      "misses": 19,
+      "shotHits": 25,
+      "shotCount": 48,
+      "update": 275
+    },
+    {
+      "reward": -11.175000000000017,
+      "wins": 0,
+      "draws": 8,
+      "matches": 12,
+      "returns": 79,
+      "misses": 9,
+      "shotHits": 36,
+      "shotCount": 48,
+      "update": 300
+    },
+    {
+      "reward": -16.441666666666688,
+      "wins": 0,
+      "draws": 2,
+      "matches": 12,
+      "returns": 67,
+      "misses": 19,
+      "shotHits": 22,
+      "shotCount": 48,
+      "update": 325
+    },
+    {
+      "reward": -7.291666666666671,
+      "wins": 0,
+      "draws": 12,
+      "matches": 12,
+      "returns": 85,
+      "misses": 0,
+      "shotHits": 36,
+      "shotCount": 48,
+      "update": 350
+    },
+    {
+      "reward": -11.741666666666683,
+      "wins": 0,
+      "draws": 7,
+      "matches": 12,
+      "returns": 81,
+      "misses": 9,
+      "shotHits": 31,
+      "shotCount": 48,
+      "update": 375
+    },
+    {
+      "reward": -9.900000000000015,
+      "wins": 0,
+      "draws": 9,
+      "matches": 12,
+      "returns": 82,
+      "misses": 5,
+      "shotHits": 35,
+      "shotCount": 48,
+      "update": 400
+    }
+  ]
+}

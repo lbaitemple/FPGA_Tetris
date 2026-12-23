@@ -1,86 +1,25 @@
-# FPGA Tetris PPO Lab V6 — Standalone HTML & USB-UART
+# FPGA Pong Lab — PPO V7
 
-## Quick start
+This is a browser-only upgrade of the user's FPGA_Pong repository. It retains the original repository's 640×360 game engine, 50 Hz tick, autonomous left paddle, manual/baseline/float/Q8.8/Arduino/DE10-Lite modes, ball-speed slider, observations, and ASCII UART protocol. The evolutionary trainer is replaced with PPO. It is separate from the existing repository; nothing was pushed to GitHub.
 
-V6 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V6 HTML is identical to the `index.html` in the ZIP.
+## Launch
+Open index.html directly in a current desktop browser for manual play, baseline, PPO training and policy playback. For USB-UART use desktop Chrome or Edge on localhost or HTTPS. Run `python3 -m http.server 8000` in the extracted folder and open http://localhost:8000/, or upload index.html to the root of your GitHub Pages repository. The generated HTML is self-contained. Edit source files and run `npm run build` to regenerate; no dependencies or CDN are needed.
 
-For FPGA communication, use desktop Chrome/Edge at an HTTPS or localhost URL. Run `python3 -m http.server 8000` from this directory and open http://localhost:8000/, or upload `index.html` to your GitHub Pages repository root. Chrome may restrict USB-UART access in certain contexts. Unsupported/blocked Web Serial does not stop the rest of the application from loading.
+## PPO
+Open RL Training · Rewards & Network. The default actor is 5 → 4 → 4 → 3 (59 weights/biases), matching the original hardware shape. Select 1–4 layers of 2–128 neurons, then Build new network; this resets learned weights. A larger 16×16 actor is the recommended starting software experiment (419 parameters), but FPGA RTL must match its architecture.
 
-The top header displays **V6**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V6" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
+The reward editor retains original match rewards: win +20, loss −15, score +2, concede −2, return +0.1, draw −8. Full matches end at 3 points or 2000 ticks (40 simulated seconds). PPO uses 1000 actions/update, four shuffled epochs, 64-sample Adam minibatches, gradient-norm clipping, GAE (gamma .99, lambda .95), Huber critic loss, entropy regularization. Actor and critic share hidden layers. Incoming-shot practice (default 75% of training actions) ends upon successful return, miss, or 220 ticks; remaining actions come from normal matches. The optional intercept guidance uses predicted reflected ball impact, potential difference and a tracking-error penalty to help the right paddle learn; this is training-only shaping. Set guidance 0 and practice 0 for pure full-match PPO on the specified game rewards. Chart shows only real event rewards from selected mix, not guidance. Compare like-for-like settings. Changing actual rewards, guidance, entropy or practice starts a new comparison curve but keeps weights; changing learning rate does not reset history. Same settings append successive runs and retain up to 10,000 update values.
 
-Source files are included for educational development. To make changes, edit `template.html`, `style.css`, or the JavaScript modules and run `npm run build` using Node 20 or later. This creates the complete standalone `index.html`. You only need that one generated file for GitHub Pages; separate sources are optional.
+## Checkpoints and demo
+Save/restore complete actor/critic weights, Adam moments, settings and cumulative history. Import legacy original flat actor JSON or V7 float actor JSON to initialize a policy for PPO fine-tuning; critic output is newly initialized when importing actor-only. Checkpoints are not compatible with Tetris. Browser-local saves are origin-specific; use downloaded JSON for transfer.
 
-## Game and controller
-- **Human / keyboard:** left/right arrow, Z/X rotate, no key stays. On-screen buttons provide the same five actions.
-- **Browser PPO actor:** greedy action selection from the current trained policy.
-- **DE10-Lite / USB-UART:** click Connect serial, select the USB-UART adapter, then Start game. The browser shows connection status, all 33 raw and transmitted observation values, TX/RX counts, malformed/unsolicited reply count, and the last actual request and reply.
-- Use Disconnect before switching adapters. Browser Web Serial requires a supported desktop Chromium browser on HTTPS or localhost; manual play and PPO training do work when opening the standalone HTML directly, even if USB-UART is unavailable.
-- The nominal control rate is 10 Hz (100 ms per step). The Game tab gravity slider is independent of the RL training gravity setting. Default gravity in both is 500 ms per row (five action steps). There is no automatic level speed progression yet.
-- Pausing, changing controller, switching to RL Training, or hiding the browser tab stops gameplay. A pending reply is not reused. The browser waits for a valid reply before advancing a hardware-controlled step, so slow hardware may reduce the effective control and gravity rates.
+**Included demonstration:** samples/pong-ppo-16x16-demo-checkpoint.json. Load via RL Training → Load checkpoint. This is a genuine 400-update seeded PPO run, 16×16, 0.0007 LR, entropy .02, guide 2, practice 75%. It improved fixed-set float shot returns from 7/48 to 35/48 and mean full-match reward from −20.88 to −9.90. Float matches: 0 wins, 9 draws / 12. Q8.8 matches: 1 win, 8 draws / 12, shot returns 35/48. These are small fixed-set diagnostics, not measured game mastery or the former 90% validation target. Run the larger validation (3 × 500) if needed; each set evaluates 500 full matches and 500 incoming shots in both precisions. Re-run training benchmark with `node benchmark.mjs 16,16 400`. Results in samples/benchmark-results.json.
 
-## UART protocol (Pong-style ASCII)
-115200 baud, 8 data bits, no parity, 1 stop bit, no flow control. Idle HIGH. One request in flight. All numbers are ASCII decimal, NOT raw byte values.
+## FPGA UART contract (unchanged)
+115200 baud, 8-N-1, idle high; one request in flight. Five **ASCII decimal** integers 0–255 separated by commas, LF terminator:
+ball X [0,640], ball Y [0,360], velocity X [−300,300], velocity Y [−300,300], right paddle top Y [0,290]. Quantization q=round(255*clamp((raw-min)/(max-min),0,1)). Browser and FPGA actor input q/127.5−1 (not Tetris's 0..1). Reply one ASCII digit plus LF: 0 UP, 1 STAY, 2 DOWN; CRLF accepted. Timeout 200 ms pauses play; reconnect. Live game 50 Hz target, 1.0× trained physics. Ball-speed slider does not change paddle control tick. Use 3.3 V USB-UART adapter with correct I/O voltage, cross TX/RX, common GND, leave VCC disconnected. No hardware RTL or Quartus programming included.
 
-Each request consists of exactly 33 integers, each 0–255, separated by commas, terminated with LF (0x0A). Example (initial I piece, x=3, y=0, rotation=0, empty board):
-```text
-255,0,0,0,0,0,0,85,0,255,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-```
-Each response is exactly ONE ASCII action digit (0–4) followed by LF. CRLF is also accepted.
-
-| Action digit | Meaning |
-| --- | --- |
-| 0 | Move left |
-| 1 | Move right |
-| 2 | Rotate counterclockwise |
-| 3 | Rotate clockwise |
-| 4 | Stay |
-
-The FPGA must send exactly one response per observation request. No unsolicited replies or extra diagnostic text. A complete valid response advances exactly one game tick, avoiding accidental repeated rotations or moves. Malformed/unsolicited replies are counted and ignored. If no valid response arrives within 200 ms, or serial I/O fails, gameplay pauses; disconnect and reconnect before starting again. This simple classroom protocol has no checksum or sequence number; hardware must not send duplicate or out-of-order replies.
-
-Maximum request length: 132 ASCII characters (99 digits + 32 commas + LF); about 11.46 ms of wire time at 115200 baud, 8-N-1. A two-character response takes about 0.17 ms. Aim to return the action comfortably within the 100 ms target interval. USB and browser scheduling vary.
-
-### 33 observation values (zero-based indices)
-| Index | Meaning | Raw maximum |
-| --- | --- | --- |
-| 0–6 | One-hot current piece, I,O,T,S,Z,J,L | 1 |
-| 7 | Piece X (upper-left anchor) | 9 |
-| 8 | Piece Y (upper-left anchor) | 19 |
-| 9–12 | One-hot orientation, 0°,90°,180°,270° clockwise | 1 |
-| 13–22 | Heights of settled columns 0–9 | 20 |
-| 23–32 | Hole counts in settled columns 0–9 | 20 |
-
-Quantize each value as `q = round(255 * clamp(raw/max,0,1))`. Browser PPO inputs are `q/255`; the FPGA must reproduce this (not Pong's -1..1 normalization). Board coordinates start at the top-left. Heights and holes describe settled cells only. Rotation uses the top-left matrix anchor without wall kicks.
-
-### Hardware connection and actor arithmetic
-Use a suitable **3.3 V logic-level USB-UART adapter**, not RS-232 or 5 V signaling. Connect adapter TXD to FPGA RX, adapter RXD to FPGA TX, and GND to GND. Power the DE10-Lite normally; do not connect adapter VCC. Confirm voltage, GPIO selection and pin assignments against your board documentation. An FPGA UART implementation is required; the programming USB connector alone does not provide application UART.
-
-Train a network in RL Training, then export the signed Q8.8 actor (critic output is removed). Default architecture 33 → 16 → 16 → 5. For each input use `round(256*q/255)`. Exported signed 16-bit weights and biases are scaled by 256, neuron-major within each layer. Accumulate products and bias × 256 with a sufficiently wide signed accumulator; arithmetic right shift 8 bits, apply ReLU in hidden layers, saturate to signed 16-bit range. Linear output, lowest-index argmax tie break. See the JSON architecture to configure the layer dimensions to match the selected hidden layers. A different architecture requires matching FPGA hardware configuration.
-
-Pong firmware cannot be used unchanged: Pong takes five observations and returns one of three actions, while this lab uses 33 inputs and five actions. The browser-side Web Serial interface and protocol are supplied here, but FPGA RTL (UART RX/TX, parser, fixed-point actor) and Quartus pin assignments/synthesis are not supplied or tested. Exporting weights does not program the board.
-
-## PPO and checkpoints
-
-The V6 header must display **V6** next to the title. Click **RL Training · Rewards & Network** or **Configure PPO rewards & network** in the Game tab. The first two cards are now **Actor Network — Hidden Layer Configuration** and **Reward Function — Editable Weights**, above the training controls, checkpoints and preview.
-
-Select an architecture preset or set the number of hidden layers (1–4), then edit each layer's neuron count (2–128). The proposed architecture and parameter/storage count update immediately. Click **Build new network** to apply (this resets weights). Edit any reward magnitude and click **Apply rewards** to retain weights and train with the new objective. Restore defaults fills in the five default magnitudes; apply them explicitly. If you try to start training with uncommitted architecture or reward edits, the lab prompts you to apply them first.
-
-To update an existing local or GitHub Pages installation, replace the old index.html with the complete new V6 index.html. Refresh (on Mac Chrome: Command+Shift+R), and confirm the V6 header. V6 has embedded scripts and styles; older external JS/CSS files are not loaded. V2/V3/V4/V5 33-input checkpoints and the UART protocol are unchanged.
-
-The prior V2 reward editor, network presets (4×4, 8×8, 16×16, 16×32, 32×32, 64×64) and custom 1–4 hidden layers, policy preview, training graph and checkpoint format are retained. Apply changed rewards retains weights and clears the comparison chart. Applying identical rewards leaves history untouched. Save checkpoint stores shared actor/critic weights, architecture, rewards, cumulative update count, up to 10,000 rollout values, optimizer moments, evaluation statistics, learning rate, and training settings. Older V2–V5 checkpoints load with a fresh Adam optimizer. Loading restores these and starts a fresh rollout; random state is not saved. Browser storage is origin-specific. V2, V3, V4 and V5 33-input checkpoints remain compatible. The original 26-input V1 checkpoints are incompatible. Building a new network resets training.
-
-### V6: reward monitor and trainer
-
-- Previous versions kept only the newest 500 rollout points and automatically rescaled the graph; consecutive runs could look nearly identical. V6 retains the latest 10,000 points and labels absolute cumulative update numbers. Start PPO training adds to the current update count, without replacing the learned network or resetting the reward graph if settings remain the same.
-- The chart displays real **game reward per 500 training actions** and a 25-update moving average, using actual sampled rewards (no manufactured improvement). The yellow marker identifies the latest rollout. Policy entropy and normal/practice lines cleared are visible. The fixed-piece-sequence evaluation compares the greedy policy on three empty-board games, up to 1,500 actions per game, at the start, every 25 updates, and at the end of each run. Evaluation is separate from stochastic training and its reward units are mean per episode rather than total per rollout.
-- PPO uses one shared hidden trunk, standard clipped policy gradients, four shuffled epochs of 64-sample minibatches, Adam with gradient-norm clipping, a Huber value loss, entropy bonus, and generalized advantage estimation (gamma=.995, lambda=.97). The Adam state is checkpointed.
-- The optional placement-guidance weight (default 1) adds gamma*Phi(next)-Phi(current) to PPO training rewards, where Phi is the bounded projected-landing heuristic computed from the current board and piece (line clears, change in holes, change in height, and a 0.15 bumpiness coefficient). This signal is NOT included in the plotted real game reward. It is not used at inference time. Set the weight to 0 to disable it.
-- Optional practice placement actions (default 0%) allocate an indicated portion of the 500 actions in each rollout to short, reachable one-line placement exercises. These start near the bottom on a nearly complete row and end at the first placement; the remaining actions come from ordinary training games. Practice is excluded from normal empty-board evaluation. Changing practice percentage, gravity, entropy, guidance or actual reward weights begins a new comparison curve while retaining network weights. Learning rate changes do not reset history.
-- The 33 observations and five actor actions, quantization, UART and FPGA actor export formats remain unchanged.
-
-### Learning diagnostic (not a convergence claim)
-A seeded V5 test using the default 16×16 actor for 100 updates cleared zero lines and the mean rollout reward deteriorated from -26.19 (first 20) to -51.15 (last 20). The V6 reproducible 400-update test (`node benchmark.mjs 400 42 50`) uses 50% practice, default 16×16 layers, and seed 42. In this trial the initial and final normal-game evaluation both cleared zero lines. This establishes that continuous chart recording and PPO updates work, **not that the trained agent has mastered the game**. See benchmark-results.json. The compact 33-input representation omits board occupancy geometry and gravity phase; deeper networks and additional training may help, but reliable line clearing remains unverified. Try 32×32 or 64×64 during software experiments; compare the evaluation lines, then evaluate smaller FPGA-compatible networks separately.
+Q8.8 export: signed 16-bit weights and biases; round(256*w) saturate. Layer layout in HEX is neuron-major weights followed by biases, then next layer; actor only. Inputs round(256*(q/127.5−1)). Accumulate signed products + bias*256 in wide signed accumulator, arithmetic shift right 8, ReLU hidden, signed 16-bit saturation, linear outputs, lowest-index argmax. Hex is two's-complement 4-digit per line. Default 4×4 export has 59 words; 16×16 uses different hardware dimensions. Browser Q8.8 playback evaluates these operations.
 
 ## Tests
-Run `npm test` (Node 20+): build and syntax-check the standalone file, network architectures, rollout/update, actor export/restore, gravity, observation byte packing, mock USB streams, malformed/unsolicited replies, parser framing, timeout, reconnect, one-request-in-flight and mocked-DOM end-to-end gameplay/checkpoint integration, static settings visibility, preset selection, custom layer controls, apply-rewards gating, and restored settings, cumulative reward history across multiple runs, appending past 500 updates, unchanged reward settings preserving history, older-checkpoint migration and optimizer state. All passed during development, including execution of the actual packaged inline classic JavaScript in a simulated DOM, with both mock Web Serial and a browser security policy blocking Web Serial.
-
-Optional actual-browser smoke test: `npm install --no-save playwright`, `npx playwright install chromium`, then `node browser.test.cjs` (opens the standalone HTML using file://). You can also set TEST_URL to a local HTTP URL. Set CHROMIUM_PATH if using a separate installed Chromium binary. This test uses a simulated serial port. The local Chromium executable was unavailable in the development environment, so the actual-browser run could not be completed. Physical hardware and GitHub Pages deployment have not been tested.
+`npm test` rebuilds and checks physics/UART, input encoding, dynamic PPO architectures, optimizer restore, float/fixed exports, deterministic evaluation, standalone startup, mock USB serial connection, blocked Web Serial, reward editing, successive training (including >500 updates), checkpoints and configuration changes. Mock DOM and Web Streams tests passed; physical DE10-Lite and end-to-end real browser testing remain unverified.
