@@ -1,4 +1,4 @@
-# FPGA Tetris PPO Lab V3 — USB-UART
+# FPGA Tetris PPO Lab V4 — Visible PPO Configuration & USB-UART
 
 Run `python3 -m http.server 8000` from this directory and open http://localhost:8000/ in desktop Chrome or Edge. To host on GitHub Pages, upload the extracted files to the repository root. No server-side runtime or dependencies are needed.
 
@@ -51,11 +51,18 @@ Train a network in RL Training, then export the signed Q8.8 actor (critic output
 Pong firmware cannot be used unchanged: Pong takes five observations and returns one of three actions, while this lab uses 33 inputs and five actions. The browser-side Web Serial interface and protocol are supplied here, but FPGA RTL (UART RX/TX, parser, fixed-point actor) and Quartus pin assignments/synthesis are not supplied or tested. Exporting weights does not program the board.
 
 ## PPO and checkpoints
-The prior V2 reward editor, network presets (4×4, 8×8, 16×16, 16×32, 32×32, 64×64) and custom 1–4 hidden layers, policy preview, training graph and checkpoint format are retained. Apply rewards retains weights and clears the chart. Save checkpoint stores shared actor/critic weights, architecture, reward settings, update count, chart, learning rate and training gravity. Loading restores these and starts a fresh rollout; random state is not saved. Browser storage is origin-specific. V2 33-input checkpoints remain compatible. The original 26-input V1 checkpoints are incompatible. Building a new network resets training.
+
+The V4 header must display **V4** next to the title. Click **RL Training · Rewards & Network** or **Configure PPO rewards & network** in the Game tab. The first two cards are now **Actor Network — Hidden Layer Configuration** and **Reward Function — Editable Weights**, above the training controls, checkpoints and preview.
+
+Select an architecture preset or set the number of hidden layers (1–4), then edit each layer's neuron count (2–128). The proposed architecture and parameter/storage count update immediately. Click **Build new network** to apply (this resets weights). Edit any reward magnitude and click **Apply rewards** to retain weights and train with the new objective. Restore defaults fills in the five default magnitudes; apply them explicitly. If you try to start training with uncommitted architecture or reward edits, the lab prompts you to apply them first.
+
+To update an existing local or GitHub Pages installation, extract the entire V4 archive into the project directory, replacing all older files. Refresh (on Mac Chrome: Command+Shift+R), and confirm the V4 header. The stylesheet and entry script URLs include version 4 to help avoid stale cached versions. Do not mix files from different versions. The V2/V3 33-input checkpoints and UART protocol are unchanged.
+
+The prior V2 reward editor, network presets (4×4, 8×8, 16×16, 16×32, 32×32, 64×64) and custom 1–4 hidden layers, policy preview, training graph and checkpoint format are retained. Apply rewards retains weights and clears the chart. Save checkpoint stores shared actor/critic weights, architecture, reward settings, update count, chart, learning rate and training gravity. Loading restores these and starts a fresh rollout; random state is not saved. Browser storage is origin-specific. V2 and V3 33-input checkpoints remain compatible. The original 26-input V1 checkpoints are incompatible. Building a new network resets training.
 
 PPO uses a shared trunk, clipped objective, GAE and stochastic gradient updates, not Adam. No convergence benchmark was performed.
 
 ## Tests
-Run `npm test` (Node 20+): network architectures, rollout/update, actor export/restore, gravity, observation byte packing, mock USB streams, malformed/unsolicited replies, parser framing, timeout, reconnect, one-request-in-flight and mocked-DOM end-to-end gameplay/checkpoint integration. All passed during development.
+Run `npm test` (Node 20+): network architectures, rollout/update, actor export/restore, gravity, observation byte packing, mock USB streams, malformed/unsolicited replies, parser framing, timeout, reconnect, one-request-in-flight and mocked-DOM end-to-end gameplay/checkpoint integration, static settings visibility, preset selection, custom layer controls, apply-rewards gating, and restored settings. All passed during development.
 
 Optional actual-browser smoke test: `npm install --no-save playwright`, `npx playwright install chromium`, run the local HTTP server, then `node browser.test.cjs`. Set CHROMIUM_PATH if using a separate installed Chromium binary. This test uses a simulated serial port. The local Chromium executable was unavailable in the development environment, so the actual-browser run could not be completed. Physical hardware and GitHub Pages deployment have not been tested.

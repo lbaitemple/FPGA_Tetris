@@ -12,7 +12,7 @@ class Element {
 }
 const elements=new Map([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Element(m[1])]));
 const $=id=>elements.get(id);
-for(const [id,value] of Object.entries({mode:'manual',gravity:'500','game-gravity':'500',hidden:'16,16',lr:'0.0007',updates:'1'}))$(id).value=value;
+for(const [id,value] of Object.entries({mode:'manual',gravity:'500','game-gravity':'500',lr:'0.0007',updates:'1'}))$(id).value=value;
 $('rl').hidden=true;
 for(const tab of ['play','rl']){const el=new Element();el.tagName='button';el.dataset.tab=tab;$('tabs').append(el)}
 globalThis.document={getElementById:$,createElement(tag){const e=new Element();e.tagName=tag;return e},querySelectorAll(s){return s==='.tab'?[$('play'),$('rl')]:s==='#controls button'?$('controls').children:[]},addEventListener(){},hidden:false};
@@ -40,8 +40,23 @@ $('pause').click();tick();assert.equal(packets.length,1);
 $('pause').click();respond=false;tick();await new Promise(r=>setTimeout(r,230));assert.equal($('serial-status').dataset.state,'fault');assert.equal($('status').textContent,'Serial error');assert.match($('stats').textContent,/ticks: 1/);
 await $('disconnect').click();assert.equal(closed,1);assert.equal($('serial-status').dataset.state,'disconnected');
 await $('connect').click();assert.equal(opened,2);await $('disconnect').click();
-$('tabs').querySelector('[data-tab=rl]').click();
-assert.equal($('rewards').children.length,5);$('hidden').value='4,4';$('build').click();assert.match($('arch').textContent,/33 → 4 → 4 → 5/);
+$('configure-ppo').click();assert.equal($('rl').hidden,false);assert.equal($('play').hidden,true);
+// Both configuration panels are present in the static HTML above training.
+assert(html.indexOf('id="architecture-title"')<html.indexOf('id="train"'));
+assert(html.indexOf('id="reward-title"')<html.indexOf('id="train"'));
+assert.equal($('boot-status').hidden,true);
+assert.equal(Number($('r_line').value),5);
+assert.match($('pending-hidden').textContent,/16 → 16/);
+$('preset').value='4,4';$('preset').onchange();
+assert.equal($('layer-1').value,'4');assert.equal($('layer-2').value,'4');
+$('r_line').value='7';$('r_line').oninput();
+$('build').click();assert.match($('arch').textContent,/33 → 4 → 4 → 5/);assert.equal($('r_line').value,'7');
+await $('train').click();assert.match($('notice').textContent,/Apply the edited rewards/);
+$('apply').click();assert.match($('reward-status').textContent,/weights retained/);
 await $('train').click();assert.match($('progress').textContent,/1 PPO updates/);
-$('local').click();$('restore').click();assert.match($('notice').textContent,/Checkpoint loaded/);
+$('local').click();let saved=JSON.parse(storage.get('tetris-ppo-v2'));assert.equal(saved.weights.line,7);assert.deepEqual(saved.hidden,[4,4]);
+$('layer-count').value='3';$('layer-count').onchange();assert.equal($('layer-row-3').hidden,false);
+$('layer-3').value='12';$('layer-3').oninput();assert.match($('pending-hidden').textContent,/4 → 4 → 12/);
+$('reward-defaults').click();assert.equal($('r_line').value,5);
+$('restore').click();assert.match($('notice').textContent,/Checkpoint loaded/);assert.equal($('layer-count').value,'2');assert.equal($('layer-row-3').hidden,true);assert.equal(Number($('r_line').value),7);
 console.log('Mock DOM integration passed: gameplay, serial action, pause, timeout, reconnect, reward editor, PPO update and checkpoint.');

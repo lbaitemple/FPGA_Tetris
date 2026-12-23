@@ -1,10 +1,10 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V3</title><link rel="stylesheet" href="style.css"></head><body><header><h1>FPGA Tetris Lab — PPO</h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training</button></div><section class="tab" id="play">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V4</title><link rel="stylesheet" href="style.css?v=4"></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V4</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Loading lab… If this message remains, serve all extracted files through localhost or GitHub Pages and refresh the page.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
 <div class="layout play-layout">
   <div>
     <div class="panel game-panel">
       <div class="game-heading"><div><span class="eyebrow">LINES CLEARED</span><strong id="lines">0</strong></div><div><span class="eyebrow">CONTROL</span><strong id="action-display">STAY</strong></div><div><span class="eyebrow">GAME STATE</span><strong id="status" role="status">Ready</strong></div></div>
       <canvas id="game" width="640" height="480" aria-label="Falling-block game board"></canvas>
-      <div class="button-row"><button id="start" class="primary">Start game</button><button id="pause">Pause / resume</button></div>
+      <div class="button-row"><button id="start" class="primary">Start game</button><button id="pause">Pause / resume</button><button id="configure-ppo" class="configure">Configure PPO rewards &amp; network</button></div>
       <div id="controls" class="button-row" aria-label="Manual game actions"></div>
       <p class="small">Keyboard: ← / → move, Z / X rotate, no key = stay.</p>
       <div class="gravity-control"><label for="game-gravity">Gravity <output id="gravity-display">500 ms / row</output></label><input id="game-gravity" type="range" min="100" max="1000" step="100" value="500"><div class="range-labels"><span>100 ms · Fast</span><span>1000 ms · Slow</span></div></div>
@@ -27,4 +27,60 @@
     <div class="panel"><div class="section-heading"><h3>Live observations</h3><span class="pill">0–255</span></div><div class="obs-scroll"><table class="obs-table"><thead><tr><th>State</th><th>Raw</th><th>UART</th></tr></thead><tbody id="observations"></tbody></table></div></div>
   </aside>
 </div>
-</section><section class="tab" id="rl" hidden><h2>Reinforcement learning</h2><p id="arch"></p><div class="layout"><div><div class="panel"><h3>Learned policy preview</h3><canvas id="preview" width="640" height="480"></canvas><p id="previewstats"></p><button id="newpreview">New game</button><button id="playpolicy">Play trained policy</button><p id="progress"></p></div><div class="panel"><h3>Training reward</h3><canvas id="chart" width="640" height="180"></canvas></div></div><aside><div class="panel"><h3>Network architecture</h3><label>Hidden layers (comma separated)<input id="hidden" value="16,16"></label><select id="preset"><option value="">Choose preset</option><option>4,4</option><option>8,8</option><option>16,16</option><option>16,32</option><option>32,32</option><option>64,64</option></select><button id="build">Build new network</button><p class="small">Shared hidden layers; separate policy and value outputs. Building resets weights.</p></div><div class="panel"><h3>Training controls</h3><label>Updates<input id="updates" type="number" value="50" min="1" max="10000"></label><label>Learning rate<input id="lr" type="number" value="0.0007" step="0.0001"></label><label>Gravity (ms per row)<input id="gravity" type="number" value="500" min="100" step="100"></label><button id="train">Start PPO training</button><button id="stop">Pause</button></div><div class="panel"><h3>Reward function</h3><div id="rewards"></div><button id="apply">Apply rewards</button><p class="small">Changing rewards retains weights and clears reward history.</p></div><div class="panel"><h3>Checkpoints</h3><button id="save">Save checkpoint</button><label>Load checkpoint<input id="load" type="file" accept=".json"></label><button id="local">Save in browser</button><button id="restore">Restore browser checkpoint</button><button id="export">Export float actor</button><button id="qexport">Export Q8.8 actor</button><p id="notice" role="status"></p></div></aside></div></section></main><script type="module" src="app.js"></script></body></html>
+</section><section class="tab" id="rl" hidden>
+  <div class="training-heading">
+    <div><h2>RL Training</h2><p id="arch">Actor: 33 → 16 → 16 → 5 | Critic: shared trunk → 1 | Actor parameters: 901</p></div>
+    <p id="notice" role="status" aria-live="polite" class="notice">Ready to configure PPO.</p>
+  </div>
+  <div class="settings-grid">
+    <section class="panel settings-panel" aria-labelledby="architecture-title">
+      <h3 id="architecture-title">Actor Network — Hidden Layer Configuration</h3>
+      <div class="network-summary">
+        <div class="net-node"><span>Inputs</span><strong>33</strong></div><span class="net-arrow">→</span>
+        <div class="net-node net-hidden"><span>Proposed hidden layers</span><strong id="pending-hidden">16 → 16</strong></div><span class="net-arrow">→</span>
+        <div class="net-node"><span>Actions</span><strong>5</strong></div>
+      </div>
+      <div id="pending-params" class="muted param-count">901 actor parameters · 1,802 bytes in Q8.8</div>
+      <div class="form-grid">
+        <label for="preset">Architecture preset<select id="preset"><option value="">Custom</option><option value="4,4">4 × 4</option><option value="8,8">8 × 8</option><option value="16,16" selected>16 × 16 (default)</option><option value="16,32">16 × 32</option><option value="32,32">32 × 32</option><option value="64,64">64 × 64</option></select></label>
+        <label for="layer-count">Number of hidden layers<select id="layer-count"><option value="1">1 layer</option><option value="2" selected>2 layers</option><option value="3">3 layers</option><option value="4">4 layers</option></select></label>
+        <label for="layer-1" id="layer-row-1">Hidden layer 1<input id="layer-1" type="number" min="2" max="128" step="1" value="16"></label>
+        <label for="layer-2" id="layer-row-2">Hidden layer 2<input id="layer-2" type="number" min="2" max="128" step="1" value="16"></label>
+        <label for="layer-3" id="layer-row-3" hidden>Hidden layer 3<input id="layer-3" type="number" min="2" max="128" step="1" value="16"></label>
+        <label for="layer-4" id="layer-row-4" hidden>Hidden layer 4<input id="layer-4" type="number" min="2" max="128" step="1" value="16"></label>
+      </div>
+      <div class="button-row"><button id="build" class="primary">Build new network</button></div>
+      <p id="architecture-status" class="setting-status" aria-live="polite"></p>
+      <p class="small">2–128 neurons per layer. The actor and critic share hidden layers; building a new network resets learned weights and training history.</p>
+    </section>
+    <section class="panel settings-panel" aria-labelledby="reward-title">
+      <h3 id="reward-title">Reward Function — Editable Weights</h3>
+      <div id="rewards" class="reward-list">
+        <label for="r_line"><span><strong>Line clear bonus</strong><small>+ weight × lines cleared²</small></span><input id="r_line" type="number" min="0" max="100" step=".01" value="5"></label>
+        <label for="r_hole"><span><strong>New hole penalty</strong><small>− weight × change in holes</small></span><input id="r_hole" type="number" min="0" max="100" step=".01" value="0.5"></label>
+        <label for="r_height"><span><strong>Stack height penalty</strong><small>− weight × change in total heights</small></span><input id="r_height" type="number" min="0" max="100" step=".01" value="0.15"></label>
+        <label for="r_over"><span><strong>Game over penalty</strong><small>− weight on game over</small></span><input id="r_over" type="number" min="0" max="100" step=".01" value="10"></label>
+        <label for="r_survive"><span><strong>Survival reward</strong><small>+ weight per action step</small></span><input id="r_survive" type="number" min="0" max="100" step=".01" value="0.01"></label>
+      </div>
+      <div class="button-row"><button id="apply">Apply rewards</button><button id="reward-defaults">Restore defaults</button></div>
+      <p id="reward-status" class="setting-status" aria-live="polite"></p>
+      <p class="small">Penalties are entered as positive magnitudes; reducing holes or total height adds reward. Applying rewards keeps learned weights and clears the reward chart.</p>
+    </section>
+  </div>
+  <div class="settings-grid">
+    <section class="panel settings-panel"><h3>PPO Training Controls</h3>
+      <div class="form-grid training-fields"><label>Updates<input id="updates" type="number" value="50" min="1" max="10000"></label><label>Learning rate<input id="lr" type="number" value="0.0007" step="0.0001" min="0.00001" max="0.01"></label><label>Gravity (ms per row)<input id="gravity" type="number" value="500" min="100" step="100"></label></div>
+      <div class="button-row"><button id="train">Start PPO training</button><button id="stop">Pause</button></div><p id="progress">0 PPO updates · last rollout reward —</p><p id="training-notice" class="setting-status" aria-live="polite"></p>
+    </section>
+    <section class="panel settings-panel"><h3>Checkpoints &amp; Actor Export</h3>
+      <div class="button-row"><button id="save">Save checkpoint</button><button id="local">Save in browser</button><button id="restore">Restore browser checkpoint</button></div>
+      <label for="load">Load checkpoint<input id="load" type="file" accept=".json"></label>
+      <div class="button-row"><button id="export">Export float actor</button><button id="qexport">Export Q8.8 actor</button></div>
+      <p id="checkpoint-notice" class="setting-status" aria-live="polite"></p><p class="small">Save the actor/critic, applied rewards, architecture, and training history for continued training.</p>
+    </section>
+  </div>
+  <div class="settings-grid preview-grid">
+    <section class="panel"><h3>Learned policy preview</h3><canvas id="preview" width="640" height="480"></canvas><p id="previewstats"></p><button id="newpreview">New game</button><button id="playpolicy">Play trained policy</button></section>
+    <section class="panel"><h3>Training reward</h3><canvas id="chart" width="640" height="240"></canvas></section>
+  </div>
+</section></main><script type="module" src="app.js?v=4"></script></body></html>

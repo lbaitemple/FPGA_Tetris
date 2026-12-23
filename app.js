@@ -1,6 +1,6 @@
 import {Net,gae,exportQ} from './ppo.js';import * as game from './game.js';
 import {SerialController} from './serial.js';
-const $=id=>document.getElementById(id);let hidden=[16,16],net=new Net(33,hidden,5),env=game.create(),preview=game.create(),trainEnv=game.create(),running=false,training=false,history=[],updates=0,weights={...game.defaults},pending=4;const notice=s=>$('notice').textContent=s;const gravity=()=>Math.max(1,Math.round(Number($('gravity').value)/100)||5);const draw=(id,e)=>game.draw($(id).getContext('2d'),e);// The observation display uses the exact same bytes consumed by the PPO actor.
+const $=id=>document.getElementById(id);let hidden=[16,16],net=new Net(33,hidden,5),env=game.create(),preview=game.create(),trainEnv=game.create(),running=false,training=false,history=[],updates=0,weights={...game.defaults},pending=4;const notice=(s,section)=>{$('notice').textContent=s;if(section)$(''+section+'-notice').textContent=s};const gravity=()=>Math.max(1,Math.round(Number($('gravity').value)/100)||5);const draw=(id,e)=>game.draw($(id).getContext('2d'),e);// The observation display uses the exact same bytes consumed by the PPO actor.
 const observationRows=game.OBS_NAMES.map((name,i)=>{
   const row=document.createElement('tr');
   for(const value of [i+' · '+name,'—','—']){
@@ -104,7 +104,62 @@ setInterval(()=>{
 $('newpreview').onclick=()=>preview=game.create();
 $('playpolicy').onclick=()=>{$('mode').value='ai';updateMode();$('tabs').querySelector('[data-tab=play]').click();$('start').click()};
 updateMode();
-const labels={line:'Line clear bonus (lines squared)',hole:'New hole penalty',height:'Aggregate height penalty',over:'Game over penalty',survive:'Survival reward / step'};for(let k in weights){let l=document.createElement('label');l.textContent=labels[k];let i=document.createElement('input');i.type='number';i.min=0;i.step=.01;i.id='r_'+k;i.value=weights[k];l.append(i);$('rewards').append(l)}function sync(){for(let k in weights)$('r_'+k).value=weights[k];$('hidden').value=hidden.join(',');chart()}function idle(){if(training){notice('Pause training first.');return false}return true}function validHidden(h){return Array.isArray(h)&&h.length>=1&&h.length<=4&&h.every(n=>Number.isInteger(n)&&n>=2&&n<=128)}$('preset').onchange=()=>{if($('preset').value)$('hidden').value=$('preset').value};$('build').onclick=()=>{if(!idle())return;let h=$('hidden').value.split(',').map(Number);if(!validHidden(h))return notice('Use 1–4 layers of 2–128 neurons.');if(!confirm('Discard current network and training history?'))return;hidden=h;net=new Net(33,h,5);history=[];updates=0;trainEnv=game.create();sync();notice('New network initialized')};$('apply').onclick=()=>{if(!idle())return;let w=Object.fromEntries(Object.keys(weights).map(k=>[k,Number($('r_'+k).value)]));if(Object.values(w).some(v=>!Number.isFinite(v)||v<0||v>100))return notice('Rewards must be between 0 and 100.');weights=w;history=[];chart();notice('Rewards applied; weights retained')};
-$('train').onclick=async()=>{if(training)return;let n=Number($('updates').value),lr=Number($('lr').value);if(!Number.isInteger(n)||n<1||n>10000||!(lr>0&&lr<=.01))return notice('Invalid updates or learning rate');training=true;$('train').disabled=true;let g=gravity();try{for(let u=0;u<n&&training;u++){let traj=[],reward=0;for(let k=0;k<500;k++){let x=game.obs(trainEnv),act=net.act(x),t=game.step(trainEnv,act.a,weights,g);traj.push({x,...act,r:t.reward,done:t.done});reward+=t.reward;trainEnv=t.done?game.create():t.env}gae(traj,.99,.95,net.forward(game.obs(trainEnv)).v);net.update(traj,3,lr);updates++;history.push(reward);if(history.length>500)history.shift();chart();await new Promise(r=>setTimeout(r,0))}}finally{training=false;$('train').disabled=false;notice('Training paused or complete')}};$('stop').onclick=()=>training=false;
-function checkpoint(){return {version:2,hidden,network:net.toJSON(),weights,history,updates,lr:Number($('lr').value),gravity:Number($('gravity').value)}}function load(c){if(!idle())return;if(c.version!==2||!validHidden(c.hidden))throw Error('Incompatible checkpoint');let n=new Net(33,c.hidden,5);if(JSON.stringify(c.network.architecture)!==JSON.stringify(n.layers)||!['weights','biases'].every((k)=>Array.isArray(c.network[k])&&c.network[k].length===n.W.length&&c.network[k].every((a,i)=>Array.isArray(a)&&a.length===(k==='weights'?n.W[i]:n.B[i]).length&&a.every(Number.isFinite))))throw Error('Invalid network');if(!Object.keys(game.defaults).every(k=>Number.isFinite(c.weights?.[k])&&c.weights[k]>=0&&c.weights[k]<=100)||!Array.isArray(c.history)||!c.history.every(Number.isFinite)||!Number.isInteger(c.updates)||c.updates<0)throw Error('Invalid checkpoint metadata');n.load(c.network);net=n;hidden=c.hidden;weights=c.weights;history=c.history.slice(-500);updates=c.updates;$('lr').value=c.lr;$('gravity').value=c.gravity;trainEnv=game.create();sync();notice('Checkpoint loaded; ready to continue training')}
-function download(name,data){let url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('save').onclick=()=>download('tetris-checkpoint.json',checkpoint());$('load').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()))}catch(err){notice(err.message)}e.target.value=''};$('local').onclick=()=>{try{localStorage.setItem('tetris-ppo-v2',JSON.stringify(checkpoint()));notice('Saved in browser')}catch(e){notice(e.message)}};$('restore').onclick=()=>{try{load(JSON.parse(localStorage.getItem('tetris-ppo-v2')||'null'))}catch(e){notice('No valid browser checkpoint: '+e.message)}};$('export').onclick=()=>{let p=net.toJSON();p.architecture[p.architecture.length-1]=5;p.weights[p.weights.length-1]=p.weights.at(-1).slice(0,5*hidden.at(-1));p.biases[p.biases.length-1]=p.biases.at(-1).slice(0,5);download('tetris-actor.json',p)};$('qexport').onclick=()=>download('tetris-actor-q8_8.json',exportQ(net));render();sync();
+// Configuration is visible in the initial HTML and edited directly using per-layer controls.
+const presets=['4,4','8,8','16,16','16,32','32,32','64,64'];
+const layerFields=Array.from({length:4},(_,i)=>$('layer-'+(i+1)));
+const layerRows=Array.from({length:4},(_,i)=>$('layer-row-'+(i+1)));
+function validHidden(h){return Array.isArray(h)&&h.length>=1&&h.length<=4&&h.every(n=>Number.isInteger(n)&&n>=2&&n<=128)}
+function actorParams(h){return [33,...h].reduce((sum,n,i)=>sum+(n+1)*[...h,5][i],0)}
+function proposedHidden(){
+  return layerFields.slice(0,Number($('layer-count').value)).map(input=>input.value===''?NaN:Number(input.value));
+}
+function refreshArchitecture(){
+  const count=Number($('layer-count').value),h=proposedHidden();
+  layerRows.forEach((row,i)=>row.hidden=i>=count);
+  $('preset').value=presets.includes(h.join(','))?h.join(','):'';
+  if(!validHidden(h)){
+    $('pending-hidden').textContent='Invalid';
+    $('pending-params').textContent='Enter 2–128 neurons per layer.';
+    return;
+  }
+  const params=actorParams(h);
+  $('pending-hidden').textContent=h.join(' → ');
+  $('pending-params').textContent=params.toLocaleString()+' actor parameters · '+(params*2).toLocaleString()+' bytes in Q8.8';
+  $('architecture-status').textContent=h.join(',')===hidden.join(',')?'Current architecture':'Proposed configuration — click Build new network to apply.';
+}
+function setProposed(h){
+  $('layer-count').value=String(h.length);
+  layerFields.forEach((field,i)=>field.value=String(h[i]??16));
+  refreshArchitecture();
+}
+function sync(){
+  for(const k of Object.keys(game.defaults))$('r_'+k).value=weights[k];
+  setProposed(hidden);$('reward-status').textContent='Current applied rewards';chart();
+}
+function idle(){if(training){notice('Pause training first.');return false}return true}
+$('preset').onchange=()=>{if($('preset').value)setProposed($('preset').value.split(',').map(Number))};
+$('layer-count').onchange=refreshArchitecture;
+layerFields.forEach(field=>field.oninput=refreshArchitecture);
+$('build').onclick=()=>{
+  if(!idle())return;
+  const h=proposedHidden();
+  if(!validHidden(h)){$('architecture-status').textContent='Use 1–4 layers of 2–128 neurons.';return}
+  if(!confirm('Discard current network and training history?'))return;
+  hidden=h;net=new Net(33,h,5);history=[];updates=0;trainEnv=game.create();setProposed(hidden);chart();
+  $('architecture-status').textContent='New network initialized: 33 → '+h.join(' → ')+' → 5';notice('New network initialized');
+};
+$('reward-defaults').onclick=()=>{
+  for(const k of Object.keys(game.defaults))$('r_'+k).value=game.defaults[k];
+  $('reward-status').textContent='Defaults entered — click Apply rewards to use them.';
+};
+for(const k of Object.keys(game.defaults))$('r_'+k).oninput=()=>$('reward-status').textContent='Edited values — click Apply rewards to use them.';
+$('apply').onclick=()=>{
+  if(!idle())return;
+  const w=Object.fromEntries(Object.keys(game.defaults).map(k=>[k,$('r_'+k).value===''?NaN:Number($('r_'+k).value)]));
+  if(Object.values(w).some(v=>!Number.isFinite(v)||v<0||v>100)){$('reward-status').textContent='Rewards must be between 0 and 100.';return}
+  weights=w;history=[];chart();$('reward-status').textContent='Rewards applied; weights retained';notice('Rewards applied; weights retained');
+};
+$('configure-ppo').onclick=()=>$('tabs').querySelector('[data-tab=rl]').click();
+$('train').onclick=async()=>{if(training)return;if(proposedHidden().join(',')!==hidden.join(',')){notice('Build the proposed network or restore the current architecture first.','training');return}if(Object.keys(game.defaults).some(k=>$('r_'+k).value===''||Number($('r_'+k).value)!==weights[k])){notice('Apply the edited rewards before training.','training');return}let n=Number($('updates').value),lr=Number($('lr').value);if(!Number.isInteger(n)||n<1||n>10000||!(lr>0&&lr<=.01))return notice('Invalid updates or learning rate','training');training=true;$('train').disabled=true;let g=gravity();try{for(let u=0;u<n&&training;u++){let traj=[],reward=0;for(let k=0;k<500;k++){let x=game.obs(trainEnv),act=net.act(x),t=game.step(trainEnv,act.a,weights,g);traj.push({x,...act,r:t.reward,done:t.done});reward+=t.reward;trainEnv=t.done?game.create():t.env}gae(traj,.99,.95,net.forward(game.obs(trainEnv)).v);net.update(traj,3,lr);updates++;history.push(reward);if(history.length>500)history.shift();chart();await new Promise(r=>setTimeout(r,0))}}finally{training=false;$('train').disabled=false;notice('Training paused or complete','training')}};$('stop').onclick=()=>training=false;
+function checkpoint(){return {version:2,hidden,network:net.toJSON(),weights,history,updates,lr:Number($('lr').value),gravity:Number($('gravity').value)}}function load(c){if(!idle())return;if(c.version!==2||!validHidden(c.hidden))throw Error('Incompatible checkpoint');let n=new Net(33,c.hidden,5);if(JSON.stringify(c.network.architecture)!==JSON.stringify(n.layers)||!['weights','biases'].every((k)=>Array.isArray(c.network[k])&&c.network[k].length===n.W.length&&c.network[k].every((a,i)=>Array.isArray(a)&&a.length===(k==='weights'?n.W[i]:n.B[i]).length&&a.every(Number.isFinite))))throw Error('Invalid network');if(!Object.keys(game.defaults).every(k=>Number.isFinite(c.weights?.[k])&&c.weights[k]>=0&&c.weights[k]<=100)||!Array.isArray(c.history)||!c.history.every(Number.isFinite)||!Number.isInteger(c.updates)||c.updates<0)throw Error('Invalid checkpoint metadata');n.load(c.network);net=n;hidden=c.hidden;weights=c.weights;history=c.history.slice(-500);updates=c.updates;$('lr').value=c.lr;$('gravity').value=c.gravity;trainEnv=game.create();sync();notice('Checkpoint loaded; ready to continue training','checkpoint')}
+function download(name,data){let url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('save').onclick=()=>download('tetris-checkpoint.json',checkpoint());$('load').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()))}catch(err){notice(err.message)}e.target.value=''};$('local').onclick=()=>{try{localStorage.setItem('tetris-ppo-v2',JSON.stringify(checkpoint()));notice('Saved in browser','checkpoint')}catch(e){notice(e.message)}};$('restore').onclick=()=>{try{load(JSON.parse(localStorage.getItem('tetris-ppo-v2')||'null'))}catch(e){notice('No valid browser checkpoint: '+e.message,'checkpoint')}};$('export').onclick=()=>{let p=net.toJSON();p.architecture[p.architecture.length-1]=5;p.weights[p.weights.length-1]=p.weights.at(-1).slice(0,5*hidden.at(-1));p.biases[p.biases.length-1]=p.biases.at(-1).slice(0,5);download('tetris-actor.json',p)};$('qexport').onclick=()=>download('tetris-actor-q8_8.json',exportQ(net));render();sync();$('boot-status').hidden=true;
