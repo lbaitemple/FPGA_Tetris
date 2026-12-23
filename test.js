@@ -2,3 +2,21 @@ import assert from 'node:assert/strict';import * as g from './game.js';import {N
 
 for(const stage of ['center','square','mixed']){for(let i=0;i<5;i++){const e=g.trainingStart(1,g.seeded(i+1),stage);assert.equal(g.obs(e).length,33);assert(e.practice);if(stage!=='mixed'){assert.equal(e.p.type,1);assert.equal(e.board[19].filter(x=>!x).length,2);e.p.x=e.targetX;let state=e;for(let j=0;j<30;j++){const t=g.step(state,g.STAY,g.defaults,3);state=t.env;if(t.locked)break}assert.equal(state.lines,1)}}}
 console.log('Valid one-line curriculum starts and real line clearing verified');
+
+// Exhaustive seeded practice generator / teacher sanity checks for all new stages.
+for(const stage of ['io','iot','iotjl','all']){
+ const active=new Set(g.STAGES[stage].pieces),seen=new Set();
+ for(let i=0;i<100;i++){
+  let state=g.trainingStart(1,g.seeded(9347+151*i),stage);seen.add(state.p.type);
+  assert(active.has(state.p.type));assert(state.clearTargets.length>0);assert.equal(g.obs(state).length,33);
+  for(let j=0;j<100;j++){const a=g.demonstrationAction(state);assert(a!==null,'Teacher has a reachable clearing target');const t=g.step(state,a,g.defaults,5);state=t.env;if(t.locked)break}
+  assert.equal(state.lines,1,'Every generated one-line exercise must be solvable by real movement and rotations');
+ }
+ assert.deepEqual([...seen].sort(),[...active].sort());
+ const r=g.evaluatePractice({greedy:()=>g.STAY},stage,g.defaults,5,100);
+ assert.equal(r.byPiece.reduce((n,x)=>n+x.trials,0),100);assert.equal(r.byPiece.reduce((n,x)=>n+x.cleared,0),r.cleared);
+ assert(active.size===r.byPiece.filter(x=>x.trials).length);
+}
+const perfect={cleared:100,trials:100,byPiece:g.PIECE_NAMES.map((_,i)=>({cleared:i<2?50:0,trials:i<2?50:0}))};
+assert(g.mastery(perfect,'io'));assert(!g.mastery({...perfect,cleared:94},'io'));assert(!g.mastery(perfect,'all'));
+console.log('All V9 stages generate solvable exercises; stratified evaluation and mastery checks passed');

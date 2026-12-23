@@ -36,9 +36,30 @@ export function evaluate(net,w=defaults,gravity=5,seeds=[1001,2027,9001],limit=1
   }
   return {reward:reward/seeds.length,lines:lines/seeds.length,ticks:ticks/seeds.length,finished,games:seeds.length,limit};
 }
-// Optional curriculum: ordinary games mixed with reachable one-line placement
-// exercises. Only training uses these starts; game play and eval always start empty.
-export function trainingStart(practice=0,rng=Math.random,stage="mixed"){
+// Training curriculum. Legacy "mixed" remains available for V8 checkpoint compatibility.
+export const PIECE_NAMES=['I','O','T','S','Z','J','L'];
+export const STAGES={
+  center:{label:'Stage 1 · O, center gap',pieces:[1]},
+  square:{label:'Stage 2 · O, random gap',pieces:[1]},
+  io:{label:'Stage 3A · O + I',pieces:[1,0]},
+  iot:{label:'Stage 3B · O + I + T',pieces:[1,0,2]},
+  iotjl:{label:'Stage 3C · O + I + T + J + L',pieces:[1,0,2,5,6]},
+  all:{label:'Stage 3D · All seven shapes',pieces:[1,0,2,5,6,3,4]},
+  mixed:{label:'Legacy Stage 3 · V8 all shapes',pieces:[0,1,2,3,4,5,6]}
+};
+export const STAGE_ORDER=['center','square','io','iot','iotjl','all'];
+export function newStage(stage){return ['io','iot','iotjl','all'].includes(stage)}
+function oriented(type,rot){let m=shapes[type];for(let i=0;i<rot;i++)m=rotate(m,true);return m}
+function bottomMask(m,x){let mask=0;m.at(-1).forEach((v,i)=>{if(v)mask|=1<<(x+i)});return mask}
+function clearingTargets(type,gapMask){
+  const result=[];
+  for(let rot=0;rot<4;rot++){
+    const m=oriented(type,rot),span=m[0].length;
+    for(let x=0;x<=10-span;x++)if(bottomMask(m,x)===gapMask)result.push({x,rot});
+  }
+  return result;
+}
+export function trainingStart(practice=0,rng=Math.random,stage="mixed",forceType=null){
   const e=create(rng);
   if(rng()>=practice)return e;
   if(stage==='center'||stage==='square'){
@@ -47,33 +68,88 @@ export function trainingStart(practice=0,rng=Math.random,stage="mixed"){
     e.board[19].fill(1);e.board[19][targetX]=e.board[19][targetX+1]=0;
     e.practice=true;e.targetX=targetX;e.targetRot=0;return e;
   }
-  const rot=Math.floor(rng()*4);
-  let target=e.p.m;for(let k=0;k<rot;k++)target=rotate(target,true);
-  // The last occupied row is a reachable set of adjacent columns. All cells
-  // above it are empty; the piece can fall onto the gap from above.
+  if(newStage(stage)||forceType!==null){
+    const available=STAGES[stage].pieces;
+    const type=forceType??available[Math.floor(rng()*available.length)];
+    const m=oriented(type,0);
+    // O retains the familiar stage-2 starting height; non-square shapes have
+    // extra room for horizontal movement and rotation. Randomize the spawn X.
+    e.p={type,rot:0,m,x:Math.floor(rng()*(11-m[0].length)),y:type===1?15:13};
+  }
+  const rot=Math.floor(rng()*4),target=oriented(e.p.type,rot);
   const span=target[0].length,left=Math.floor(rng()*(10-span+1));
-  e.board[19].fill(1);
-  target.at(-1).forEach((v,i)=>{if(v)e.board[19][left+i]=0});
-  e.p.y=13;
+  e.board[19].fill(1);target.at(-1).forEach((v,i)=>{if(v)e.board[19][left+i]=0});
+  if(!newStage(stage))e.p.y=13;
   e.practice=true;e.targetX=left;e.targetRot=rot;
+  if(newStage(stage))e.clearTargets=clearingTargets(e.p.type,bottomMask(target,left));
   return e;
 }
 
-// Extra shaping for the placement curriculum only. The actor still receives
-// exactly the same 33 observations as in normal gameplay.
+// Old square guidance stays exactly the same for checkpoint comparisons.
 export function practicePotential(e){
   if(!e.practice||e.done||!Number.isInteger(e.targetX))return 0;
-  const dx=Math.abs(e.p.x-e.targetX)/9;
-  return -dx;
+  if(e.clearTargets?.length){
+    // Minimum number of horizontal moves + quarter turns to ANY configuration
+    // that fills the entire gap. Equivalent rotations and alternate placements
+    // are rewarded equally, not forced toward the generator's random rotation.
+    return -Math.min(...e.clearTargets.map(t=>Math.abs(t.x-e.p.x)+Math.min((t.rot-e.p.rot+4)%4,(e.p.rot-t.rot+4)%4)))/11;
+  }
+  return -Math.abs(e.p.x-e.targetX)/9;
 }
 export function evaluatePractice(net,stage,w=defaults,gravity=3,trials=100){
-  let cleared=0,ticks=0,reward=0;
+  let cleared=0,ticks=0,reward=0;const byPiece=PIECE_NAMES.map(()=>({cleared:0,trials:0}));
+  const group=STAGES[stage].pieces;
   for(let i=0;i<trials;i++){
-    let e=trainingStart(1,seeded(91827+i*283),stage);
+    // New stages use stratified fixed seeds so each eligible type is tested.
+    // Preserve the legacy stage 1/2/mixed trials exactly.
+    const type=newStage(stage)?group[i%group.length]:null;
+    let e=trainingStart(1,seeded(91827+i*283),stage,type);
+    const row=byPiece[e.p.type];row.trials++;
     for(let j=0;j<300;j++){
       const t=step(e,net.greedy(obs(e)),w,gravity);e=t.env;ticks++;reward+=t.reward;
-      if(t.locked||t.done){cleared+=+(e.lines>0);break}
+      if(t.locked||t.done){const ok=+(e.lines>0);cleared+=ok;row.cleared+=ok;break}
     }
   }
-  return {cleared,trials,reward:reward/trials,ticks:ticks/trials};
+  return {cleared,trials,reward:reward/trials,ticks:ticks/trials,byPiece};
+}
+export function mastery(result,stage){
+  if(!result||!result.trials||result.cleared/result.trials<.95)return false;
+  return STAGES[stage].pieces.every(type=>{
+    const row=result.byPiece?.[type];return row&&row.trials>0&&row.cleared/row.trials>=.9;
+  });
+}
+
+// A legal one-line teacher used ONLY for optional imitation warm-start.
+// It searches horizontal / orientation configurations above the stack.
+// Training examples are labelled with a valid first move on a shortest path.
+export function demonstrationAction(e){
+  if(!e.clearTargets?.length)return null;
+  const key=(x,r)=>x+10*r;
+  const targets=new Set(e.clearTargets.map(t=>key(t.x,t.rot)));
+  const source=key(e.p.x,e.p.rot);
+  if(targets.has(source))return STAY;
+  const visited=new Set([source]),queue=[{p:e.p,first:null}];
+  for(let i=0;i<queue.length;i++){
+    const node=queue[i];
+    for(let a=0;a<4;a++){
+      const p={...node.p};
+      if(a===0)p.x--;if(a===1)p.x++;
+      if(a>=2){p.m=rotate(p.m,a===3);p.rot=(p.rot+(a===3?1:3))%4}
+      if(!valid(e.board,p))continue;
+      const k=key(p.x,p.rot);if(visited.has(k))continue;
+      visited.add(k);const first=node.first??a;
+      if(targets.has(k))return first;
+      queue.push({p,first})
+    }
+  }
+  return null;
+}
+export function sampleDemonstration(stage,rng=Math.random,type=null){
+  const e=trainingStart(1,rng,stage,type);
+  // Include all legal orientations and positions, including states not visited
+  // by the old actor. Gravity is not part of the observation specification.
+  const rot=Math.floor(rng()*4),m=oriented(e.p.type,rot);
+  const p={type:e.p.type,m,rot,x:Math.floor(rng()*(11-m[0].length)),y:13+Math.floor(rng()*(21-m.length-13))};
+  if(!valid(e.board,p))return null;
+  e.p=p;const a=demonstrationAction(e);return a===null?null:{x:obs(e),a,type:e.p.type};
 }

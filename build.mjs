@@ -5,17 +5,17 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {Script} from 'node:vm';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const modules=[
-  ['game','game.js',['OBS','ACTIONS','STAY','TICK','TRAIN_STEPS','keys','defaults','OBS_NAMES','OBS_MAX','rawObs','uartObs','obs','create','step','draw','stats','landingPotential','seeded','evaluate','trainingStart','practicePotential','evaluatePractice']],
+  ['game','game.js',['OBS','ACTIONS','STAY','TICK','TRAIN_STEPS','keys','defaults','OBS_NAMES','OBS_MAX','rawObs','uartObs','obs','create','step','draw','stats','landingPotential','seeded','evaluate','trainingStart','practicePotential','evaluatePractice','PIECE_NAMES','STAGES','STAGE_ORDER','newStage','mastery','demonstrationAction','sampleDemonstration']],
   ['ppo','ppo.js',['Net','gae','exportQ']],
   ['uart','serial.js',['SERIAL','TIMEOUT_MS','encodeObservations','SerialController']],
-  ['trainer','trainer.js',['ROLLOUT','trainUpdate','newTrainingEnvs']]
+  ['trainer','trainer.js',['ROLLOUT','trainUpdate','newTrainingEnvs','makeDemonstrations','imitationEpoch']]
 ];
 const bodies=modules.map(([name,file,keys])=>{
   const source=read(file).replace(/^import \{gae\} from '\.\/ppo\.js';\s*\nimport \* as game from '\.\/game\.js';\s*/,'const {gae}=ppo;\n').replace(/\bexport\s+(?=(?:const|class|function)\s)/g,'');
   if(/\b(?:import|export)\s+(?:\{|\*|const|class|function)/.test(source))throw Error('Unexpected module declaration: '+file);
   return 'const '+name+'=(()=>{\n'+source+'\nreturn {'+keys.join(',')+'};\n})();';
 });
-const imports="import {Net,gae,exportQ} from './ppo.js';import * as game from './game.js';\nimport {SerialController} from './serial.js';\nimport {ROLLOUT,trainUpdate,newTrainingEnvs} from './trainer.js';";
+const imports="import {Net,gae,exportQ} from './ppo.js';import * as game from './game.js';\nimport {SerialController} from './serial.js';\nimport {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch} from './trainer.js';";
 const source=read('app.js');
 if(!source.startsWith(imports))throw Error('Unexpected app imports. Update the build script.');
 const app=source.slice(imports.length);
@@ -37,7 +37,7 @@ try{
 ${bodies.join('\n')}
 const {Net,gae,exportQ}=ppo;
 const {SerialController}=uart;
-const {ROLLOUT,trainUpdate,newTrainingEnvs}=trainer;
+const {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch}=trainer;
 ${app}
 window.__tetrisReady=true;
 }catch(error){

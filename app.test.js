@@ -125,4 +125,19 @@ $('preview-toggle').click();tick();assert.match($('previewstats').textContent,/A
 $('preview-mode').value='practice';$('preview-mode').onchange();
 $('practice-stage').value='square';$('practice-stage').onchange();assert.match($('preview-context').textContent,/Stage 2/);
 assert.match($('applied-stage').textContent,/Stage 1/);
+// V9 settings from stage 3A, evaluate the actual old checkpoint on the new group.
+$('setup-3a').click();assert.equal($('practice-stage').value,'io');assert.equal($('practice').value,'100');assert.equal($('demo-assist').value,'8');
+assert.match($('preview-context').textContent,/Stage 3A/);
+$('demo-assist').value='0';$('updates').value='1';await $('train').click();
+$('local').click();const newStage=JSON.parse(storage.get('tetris-ppo-v2'));
+assert.equal(newStage.config.stage,'io');assert.equal(newStage.config.demoAssist,0);assert.equal(newStage.practiceLatest.byPiece[0].trials,50);assert.equal(newStage.practiceLatest.byPiece[1].trials,50);assert.equal(newStage.practiceLatest.byPiece[2].trials,0);
+assert.match($('piece-rate-0').textContent,/\/50/);assert.equal($('piece-row-2').hidden,true);assert(newStage.bestNetwork);
+$('restore-best').click();assert.match($('notice').textContent,/Best evaluated actor restored/);
+$('local').click();const restoredBest=JSON.parse(storage.get('tetris-ppo-v2'));assert.equal(restoredBest.updates,newStage.updates);assert.equal(restoredBest.history.length,0);assert.deepEqual(restoredBest.network,newStage.bestNetwork);
+// Run and pause the optional demonstration warm-start. It must not count as PPO.
+$('setup-3a').click();
+const warmRun=$('warm-start').click();$('stop').click();await warmRun;
+$('local').click();const warmed=JSON.parse(storage.get('tetris-ppo-v2'));
+assert.equal(warmed.updates,restoredBest.updates);assert.equal(warmed.lastWarmStart.stage,'io');assert.equal(warmed.lastWarmStart.epochs,1);assert.equal(warmed.history.length,0);
+assert.match($('warm-status').textContent,/no PPO updates counted/);assert.equal(warmed.config.demoAssist,8);
 console.log('Exact standalone HTML integration passed: '+(blocked?'restricted Web Serial does not block startup or training':'gameplay, mock serial action, pause, timeout and reconnect')+', reward editor, PPO update and checkpoint.');

@@ -1,0 +1,875 @@
+{
+  "source": "V7 stage 1 sample, not user checkpoint",
+  "config": {
+    "gravity": 5,
+    "entropy": 0.002,
+    "guidance": 3,
+    "practice": 100,
+    "stage": "io",
+    "demoAssist": 8
+  },
+  "lr": 0.00005,
+  "baseline": {
+    "cleared": 12,
+    "trials": 100,
+    "reward": -0.005000000000003427,
+    "ticks": 23.1,
+    "byPiece": [
+      {
+        "cleared": 5,
+        "trials": 50
+      },
+      {
+        "cleared": 7,
+        "trials": 50
+      },
+      {
+        "cleared": 0,
+        "trials": 0
+      },
+      {
+        "cleared": 0,
+        "trials": 0
+      },
+      {
+        "cleared": 0,
+        "trials": 0
+      },
+      {
+        "cleared": 0,
+        "trials": 0
+      },
+      {
+        "cleared": 0,
+        "trials": 0
+      }
+    ],
+    "update": 0
+  },
+  "demonstrationRecords": [
+    {
+      "epoch": 1,
+      "loss": 0.7955854940911081,
+      "accuracy": 0.76325,
+      "cleared": 31,
+      "trials": 100,
+      "reward": 1.174500000000061,
+      "ticks": 24.05,
+      "byPiece": [
+        {
+          "cleared": 15,
+          "trials": 50
+        },
+        {
+          "cleared": 16,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 2,
+      "loss": 0.4159147982287727,
+      "accuracy": 0.84475,
+      "cleared": 38,
+      "trials": 100,
+      "reward": 1.6005000000000507,
+      "ticks": 24.4,
+      "byPiece": [
+        {
+          "cleared": 13,
+          "trials": 50
+        },
+        {
+          "cleared": 25,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 3,
+      "loss": 0.30228801036372854,
+      "accuracy": 0.8985,
+      "cleared": 76,
+      "trials": 100,
+      "reward": 4.472999999999856,
+      "ticks": 26.3,
+      "byPiece": [
+        {
+          "cleared": 26,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 4,
+      "loss": 0.22292271474521097,
+      "accuracy": 0.93675,
+      "cleared": 78,
+      "trials": 100,
+      "reward": 4.634999999999858,
+      "ticks": 25.6,
+      "byPiece": [
+        {
+          "cleared": 28,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 5,
+      "loss": 0.16905081779894224,
+      "accuracy": 0.951,
+      "cleared": 70,
+      "trials": 100,
+      "reward": 4.014999999999869,
+      "ticks": 26,
+      "byPiece": [
+        {
+          "cleared": 26,
+          "trials": 50
+        },
+        {
+          "cleared": 44,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 6,
+      "loss": 0.13194799473888608,
+      "accuracy": 0.9645833333333333,
+      "cleared": 77,
+      "trials": 100,
+      "reward": 4.527499999999857,
+      "ticks": 25.9,
+      "byPiece": [
+        {
+          "cleared": 27,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 7,
+      "loss": 0.10498247673579875,
+      "accuracy": 0.9735833333333334,
+      "cleared": 91,
+      "trials": 100,
+      "reward": 5.504499999999848,
+      "ticks": 24.8,
+      "byPiece": [
+        {
+          "cleared": 41,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 8,
+      "loss": 0.08658601385373468,
+      "accuracy": 0.98175,
+      "cleared": 92,
+      "trials": 100,
+      "reward": 5.574999999999844,
+      "ticks": 24.7,
+      "byPiece": [
+        {
+          "cleared": 42,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 9,
+      "loss": 0.06992767226044391,
+      "accuracy": 0.9865,
+      "cleared": 92,
+      "trials": 100,
+      "reward": 5.574999999999844,
+      "ticks": 24.7,
+      "byPiece": [
+        {
+          "cleared": 42,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 10,
+      "loss": 0.05537620735545181,
+      "accuracy": 0.9916666666666667,
+      "cleared": 96,
+      "trials": 100,
+      "reward": 5.8569999999998466,
+      "ticks": 24.3,
+      "byPiece": [
+        {
+          "cleared": 46,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 11,
+      "loss": 0.04384531481068205,
+      "accuracy": 0.9961666666666666,
+      "cleared": 96,
+      "trials": 100,
+      "reward": 5.871999999999852,
+      "ticks": 23.85,
+      "byPiece": [
+        {
+          "cleared": 46,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 12,
+      "loss": 0.03523595517278251,
+      "accuracy": 0.9975,
+      "cleared": 96,
+      "trials": 100,
+      "reward": 5.876999999999857,
+      "ticks": 23.7,
+      "byPiece": [
+        {
+          "cleared": 46,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 13,
+      "loss": 0.029027293641421377,
+      "accuracy": 0.9985833333333334,
+      "cleared": 100,
+      "trials": 100,
+      "reward": 6.13899999999985,
+      "ticks": 23.9,
+      "byPiece": [
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 14,
+      "loss": 0.022569747926190355,
+      "accuracy": 0.99975,
+      "cleared": 100,
+      "trials": 100,
+      "reward": 6.13899999999985,
+      "ticks": 23.9,
+      "byPiece": [
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "epoch": 15,
+      "loss": 0.018914275854506214,
+      "accuracy": 0.9996666666666667,
+      "cleared": 100,
+      "trials": 100,
+      "reward": 6.13899999999985,
+      "ticks": 23.9,
+      "byPiece": [
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    }
+  ],
+  "records": [
+    {
+      "cleared": 100,
+      "trials": 100,
+      "reward": 6.13899999999985,
+      "ticks": 23.9,
+      "byPiece": [
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 0
+    },
+    {
+      "cleared": 92,
+      "trials": 100,
+      "reward": 5.594499999999857,
+      "ticks": 24.7,
+      "byPiece": [
+        {
+          "cleared": 42,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 50
+    },
+    {
+      "cleared": 87,
+      "trials": 100,
+      "reward": 5.251999999999856,
+      "ticks": 24.9,
+      "byPiece": [
+        {
+          "cleared": 37,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 100
+    },
+    {
+      "cleared": 85,
+      "trials": 100,
+      "reward": 5.110999999999859,
+      "ticks": 25.1,
+      "byPiece": [
+        {
+          "cleared": 35,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 150
+    },
+    {
+      "cleared": 85,
+      "trials": 100,
+      "reward": 5.110999999999859,
+      "ticks": 25.1,
+      "byPiece": [
+        {
+          "cleared": 35,
+          "trials": 50
+        },
+        {
+          "cleared": 50,
+          "trials": 50
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        },
+        {
+          "cleared": 0,
+          "trials": 0
+        }
+      ],
+      "update": 200
+    }
+  ],
+  "bestPractice": {
+    "cleared": 100,
+    "trials": 100,
+    "reward": 6.13899999999985,
+    "ticks": 23.9,
+    "byPiece": [
+      {
+        "cleared": 50,
+        "trials": 50
+      },
+      {
+        "cleared": 50,
+        "trials": 50
+      },
+      {
+        "cleared": 0,
+        "trials": 0
+      },
+      {
+        "cleared": 0,
+        "trials": 0
+      },
+      {
+        "cleared": 0,
+        "trials": 0
+      },
+      {
+        "cleared": 0,
+        "trials": 0
+      },
+      {
+        "cleared": 0,
+        "trials": 0
+      }
+    ],
+    "update": 0
+  }
+}

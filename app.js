@@ -1,7 +1,7 @@
 import {Net,gae,exportQ} from './ppo.js';import * as game from './game.js';
 import {SerialController} from './serial.js';
-import {ROLLOUT,trainUpdate,newTrainingEnvs} from './trainer.js';
-const $=id=>document.getElementById(id);let hidden=[16,16],net=new Net(33,hidden,5),env=game.create(),preview=game.create(),trainEnvs=newTrainingEnvs(),running=false,training=false,history=[],diagnostics=[],updates=0,weights={...game.defaults},pending=4;let config={gravity:5,entropy:.02,guidance:1,practice:0,stage:"mixed"},latestStats=null,evalBaseline=null,evalLatest=null,practiceBaseline=null,practiceLatest=null,run=0,runGoal=0,runStart=0;const MAX_HISTORY=10000;const notice=(s,section)=>{$('notice').textContent=s;if(section)$(''+section+'-notice').textContent=s};const gravity=()=>Math.max(1,Math.round(Number($('gravity').value)/100)||5);const draw=(id,e)=>game.draw($(id).getContext('2d'),e);// The observation display uses the exact same bytes consumed by the PPO actor.
+import {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch} from './trainer.js';
+const $=id=>document.getElementById(id);let hidden=[16,16],net=new Net(33,hidden,5),env=game.create(),preview=game.create(),trainEnvs=newTrainingEnvs(),running=false,training=false,history=[],diagnostics=[],updates=0,weights={...game.defaults},pending=4;let config={gravity:5,entropy:.02,guidance:1,practice:0,stage:"all",demoAssist:0},latestStats=null,evalBaseline=null,evalLatest=null,practiceBaseline=null,practiceLatest=null,run=0,runGoal=0,runStart=0;let masteryStreak=0,lastMasteryUpdate=-1,preparedNext=null,warming=false,warmStop=false,demoBank=null,demoBankStage=null,lastWarmStart=null,bestPractice=null,bestNetwork=null;const MAX_HISTORY=10000;const notice=(s,section)=>{$('notice').textContent=s;if(section)$(''+section+'-notice').textContent=s};const gravity=()=>Math.max(1,Math.round(Number($('gravity').value)/100)||5);const draw=(id,e)=>game.draw($(id).getContext('2d'),e);// The observation display uses the exact same bytes consumed by the PPO actor.
 const observationRows=game.OBS_NAMES.map((name,i)=>{
   const row=document.createElement('tr');
   for(const value of [i+' · '+name,'—','—']){
@@ -112,7 +112,7 @@ function chart(){
   drawSeries('success-chart',series('success'),{fixed:[0,100],extra:series('greedy'),empty:'Enable practice to record clear success.'});
   drawSeries('entropy-chart',series('entropy'),{fixed:[0,Math.log(5)],empty:'Policy entropy recorded on new V8 updates.'});
   $('latest-shaped').textContent=fmt(latestStats?.shapedReward);
-  $('applied-stage').textContent='Applied training: '+(config.practice?stageNames[config.stage]+' · '+config.practice+'% practice':'Normal games · 0% practice')+' · '+config.gravity*100+' ms / row';
+  $('applied-stage').textContent='Applied training: '+(config.practice?stageNames[config.stage]+' · '+config.practice+'% practice':'Normal games · 0% practice')+' · '+config.gravity*100+' ms / row'+(config.demoAssist>0?' · PPO + demonstration loss × '+config.demoAssist:' · PPO only');
   $('progress').textContent=updates+' PPO updates · '+(updates*ROLLOUT).toLocaleString()+' simulated training actions'+(training?' · run '+run+' / '+runGoal:'');
   $('arch').textContent='Actor: 33 → '+hidden.join(' → ')+' → 5 | Critic: shared trunk → 1 | Actor parameters: '+actorParams(hidden);
   $('latest-reward').textContent=fmt(history.at(-1));$('mean-reward').textContent=fmt(mean(history.slice(-25)));
@@ -124,14 +124,46 @@ function chart(){
   $('entropy-stat').textContent=latestStats?fmt(latestStats.entropy,3)+' / 1.609':'—';
   $('eval-base').textContent=evalBaseline?fmt(evalBaseline.lines)+' lines · '+fmt(evalBaseline.reward)+' reward':'—';
   $('eval-latest').textContent=evalLatest?fmt(evalLatest.lines)+' lines · '+fmt(evalLatest.reward)+' reward':'—';
+  // Distinguish the selected stage from the last applied training environment.
+  const group=config.practice>0?game.STAGES[config.stage].pieces:[];
+  for(let i=0;i<7;i++){
+    const row=practiceLatest?.byPiece?.[i],active=group.includes(i);
+    $('piece-rate-'+i).textContent=active&&row?.trials?row.cleared+'/'+row.trials+' ('+fmt(100*row.cleared/row.trials,0)+'%)':'—';
+    $('piece-row-'+i).hidden=!active;
+  }
+  $('piece-table').hidden=!group.length;
+  $('piece-eval-note').textContent=group.length?(practiceLatest?.byPiece?'Greedy fixed-seed trials by piece. A dash means no measurement.':'Evaluate current actor to populate the per-piece breakdown.'):'Enable practice to evaluate individual pieces.';
+  $('best-practice').textContent=bestPractice?bestPractice.cleared+'/'+bestPractice.trials+' ('+fmt(100*bestPractice.cleared/bestPractice.trials,0)+'%) · update '+bestPractice.update:'—';
+  $('restore-best').disabled=!bestNetwork||warming||training;
+  $('mastery-status').textContent=group.length&&config.stage!=='mixed'?'Mastery: '+masteryStreak+'/2 successive evaluations ≥95% overall and ≥90% for each active piece.':'Mastery check is available in Stages 1–3D.';
   $('eval-meta').textContent=evalLatest?'Update '+evalLatest.update.toLocaleString()+' · '+fmt(evalLatest.ticks,0)+' avg steps · '+evalLatest.finished+'/'+evalLatest.games+' games ended before limit':'No evaluation yet';
 }
-function evaluateNow(){evalLatest={...game.evaluate(net,weights,config.gravity),update:updates};if(!evalBaseline)evalBaseline={...evalLatest};if(config.practice>0){practiceLatest={...game.evaluatePractice(net,config.stage,weights,config.gravity),update:updates};if(diagnostics.length&&history.length===diagnostics.length){const d=diagnostics.at(-1);if(d)d.greedy=100*practiceLatest.cleared/practiceLatest.trials}if(!practiceBaseline)practiceBaseline={...practiceLatest}}chart()}
-function resetMetrics(){history=[];diagnostics=[];latestStats=null;evalBaseline=null;evalLatest=null;practiceBaseline=null;practiceLatest=null;chart()}
+function trackMastery(){
+  if(config.practice!==100||config.stage==='mixed'||!practiceLatest||practiceLatest.update===lastMasteryUpdate)return;
+  lastMasteryUpdate=practiceLatest.update;
+  masteryStreak=game.mastery(practiceLatest,config.stage)?masteryStreak+1:0;
+}
+function selectNextStage(stage){
+  $('practice-stage').value=stage;$('practice').value='100';
+  if(game.newStage(stage)){
+    $('gravity').value='500';$('guidance').value='3';$('entropy').value='0.002';$('lr').value='0.00005';$('demo-assist').value='8';
+  }else $('demo-assist').value='0';
+  $('updates').value='500';resetPreview(true);
+}
+function prepareMasteredStage(){
+  if(!$('auto-advance').checked||config.practice!==100||masteryStreak<2||config.stage==='mixed')return false;
+  const index=game.STAGE_ORDER.indexOf(config.stage);
+  preparedNext=game.STAGE_ORDER[index+1]??'complete';
+  // Stop at the mastered checkpoint. Select the next stage after the run, but
+  // do not reset this stage's charts or weights until Start is clicked.
+  return true;
+}
+function evaluateNow(){evalLatest={...game.evaluate(net,weights,config.gravity),update:updates};if(!evalBaseline)evalBaseline={...evalLatest};if(config.practice>0){practiceLatest={...game.evaluatePractice(net,config.stage,weights,config.gravity),update:updates};if(diagnostics.length&&history.length===diagnostics.length){const d=diagnostics.at(-1);if(d)d.greedy=100*practiceLatest.cleared/practiceLatest.trials}if(!practiceBaseline)practiceBaseline={...practiceLatest};if(!bestPractice||practiceLatest.cleared/practiceLatest.trials>bestPractice.cleared/bestPractice.trials){bestPractice={...practiceLatest};bestNetwork=net.toJSON()}trackMastery()}chart()}
+function resetMetrics(){history=[];diagnostics=[];bestPractice=null;bestNetwork=null;masteryStreak=0;lastMasteryUpdate=-1;latestStats=null;evalBaseline=null;evalLatest=null;practiceBaseline=null;practiceLatest=null;chart()}
 $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{
   if(b.dataset.tab!=='play')pauseGame(started?'Paused':'Ready');
   else if(training)training=false;
-  if(b.dataset.tab!=='rl'){previewRunning=false;renderPreview()}
+  if(b.dataset.tab!=='rl'){previewRunning=false;warmStop=true;renderPreview()}
   document.querySelectorAll('.tab').forEach(t=>t.hidden=t.id!==b.dataset.tab);
   $('tabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
 });
@@ -166,11 +198,11 @@ setInterval(()=>{
       }else if(serial.state!=='connected')pauseGame('Serial error');
     }else{applyAction(mode()==='ai'?net.greedy(game.obs(env)):pending);pending=game.STAY}
   }
-  if(!$('rl').hidden&&!training&&previewRunning)stepPreview();
+  if(!$('rl').hidden&&!training&&!warming&&previewRunning)stepPreview();
 },game.TICK);
 // Demonstration is a separate game state; never contributes to rollouts.
 let previewRunning=false,previewFinished=false,previewKind='normal',previewGravity=5,previewReward=0,previewAttempts=0,previewClears=0;
-const stageNames={center:'Stage 1 · Square, center gap',square:'Stage 2 · Square, random gap',mixed:'Stage 3 · All seven shapes'};
+const stageNames=Object.fromEntries(Object.entries(game.STAGES).map(([k,v])=>[k,v.label]));
 function chosenPreview(){
   const mode=$('preview-mode').value||'auto';
   return mode==='normal'||(mode==='auto'&&Number($('practice').value)===0)?'normal':($('practice-stage').value||'mixed');
@@ -183,7 +215,7 @@ function renderPreview(){
   $('preview-result').dataset.result=previewFinished?(preview.lines?'success':'miss'):'ready';
   $('preview-record').textContent=previewKind==='normal'?'':('Practice attempts: '+previewAttempts+' · Cleared: '+previewClears+(previewAttempts?' ('+fmt(100*previewClears/previewAttempts,0)+'%)':''));
   $('preview-toggle').textContent=previewRunning?'Pause preview':previewFinished?'Play another attempt':'Play preview';
-  $('preview-toggle').disabled=training;
+  $('preview-toggle').disabled=training||warming;
 }
 function resetPreview(clearStats=false){
   const kind=chosenPreview(),g=Math.max(1,Math.min(20,gravity()));
@@ -203,10 +235,10 @@ function stepPreview(){
   renderPreview();
 }
 $('preview-mode').onchange=()=>resetPreview(true);
-for(const name of ['practice-stage','practice','gravity'])$(name).onchange=()=>resetPreview(true);
+for(const name of ['practice-stage','practice','gravity'])$(name).onchange=()=>{if(!game.newStage($('practice-stage').value)||Number($('practice').value)!==100)$('demo-assist').value='0';resetPreview(true)};
 $('newpreview').onclick=()=>resetPreview();
 $('preview-toggle').onclick=()=>{
-  if(training)return;
+  if(training||warming)return;
   if(previewFinished)resetPreview();
   previewRunning=!previewRunning;renderPreview();
 };
@@ -244,7 +276,7 @@ function sync(){
   for(const k of Object.keys(game.defaults))$('r_'+k).value=weights[k];
   setProposed(hidden);$('reward-status').textContent='Current applied rewards';resetPreview(true);chart();
 }
-function idle(){if(training){notice('Pause training first.');return false}return true}
+function idle(){if(training||warming){notice('Pause training first.');return false}return true}
 $('preset').onchange=()=>{if($('preset').value)setProposed($('preset').value.split(',').map(Number))};
 $('layer-count').onchange=refreshArchitecture;
 layerFields.forEach(field=>field.oninput=refreshArchitecture);
@@ -269,16 +301,17 @@ $('apply').onclick=()=>{
 };
 $('configure-ppo').onclick=()=>$('tabs').querySelector('[data-tab=rl]').click();
 function readConfig(){
-  const g=Number($('gravity').value),entropy=Number($('entropy').value),guidance=Number($('guidance').value),practice=Number($('practice').value),stage=$('practice-stage').value;
-  if(!Number.isFinite(g)||g<100||g>2000||g%100!==0||!Number.isFinite(entropy)||entropy<0||entropy>.2||!Number.isFinite(guidance)||guidance<0||guidance>5||!Number.isInteger(practice)||practice<0||practice>100||!["center","square","mixed"].includes(stage))throw Error('Invalid gravity, entropy, placement guidance or practice percentage');
-  return {gravity:Math.round(g/100),entropy,guidance,practice,stage};
+  const demoAssist=Number($('demo-assist').value)||0;const g=Number($('gravity').value),entropy=Number($('entropy').value),guidance=Number($('guidance').value),practice=Number($('practice').value),stage=$('practice-stage').value;
+  if(!Number.isFinite(g)||g<100||g>2000||g%100!==0||!Number.isFinite(entropy)||entropy<0||entropy>.2||!Number.isFinite(guidance)||guidance<0||guidance>5||!Number.isInteger(practice)||practice<0||practice>100||!Object.hasOwn(game.STAGES,stage)||!Number.isFinite(demoAssist)||demoAssist<0||demoAssist>10)throw Error('Invalid gravity, entropy, placement guidance or practice percentage');
+  if(demoAssist>0&&(!game.newStage(stage)||practice!==100))throw Error('Demonstration assist requires Stage 3A–3D and 100% practice; set assist to 0 for normal/mixed practice.');
+  return {gravity:Math.round(g/100),entropy,guidance,practice,stage,demoAssist};
 }
 function syncConfig(){
-  $('gravity').value=config.gravity*100;$('entropy').value=config.entropy;$('guidance').value=config.guidance;$('practice').value=String(config.practice);$('practice-stage').value=config.stage;
+  $('gravity').value=config.gravity*100;$('entropy').value=config.entropy;$('guidance').value=config.guidance;$('practice').value=String(config.practice);$('practice-stage').value=config.stage;$('demo-assist').value=String(config.demoAssist??0);
 }
-function sameConfig(a,b){return ['gravity','entropy','guidance','practice','stage'].every(k=>a[k]===b[k])}
+function sameConfig(a,b){return ['gravity','entropy','guidance','practice','stage','demoAssist'].every(k=>a[k]===b[k])}
 $('train').onclick=async()=>{
-  if(training)return;
+  if(training||warming)return;
   if(proposedHidden().join(',')!==hidden.join(','))return notice('Build the proposed network or restore the current architecture first.','training');
   if(Object.keys(game.defaults).some(k=>$('r_'+k).value===''||Number($('r_'+k).value)!==weights[k]))return notice('Apply the edited rewards before training.','training');
   const n=Number($('updates').value),lr=Number($('lr').value);
@@ -288,28 +321,71 @@ $('train').onclick=async()=>{
     config=next;net.resetOptimizer();trainEnvs=newTrainingEnvs(config.stage);resetMetrics();
     notice('Training settings changed: started a new comparison curve; learned weights retained.','training');
   }
-  training=true;previewRunning=false;renderPreview();$('train').disabled=true;run=0;runGoal=n;runStart=updates;
+  preparedNext=null;training=true;previewRunning=false;renderPreview();$('train').disabled=true;run=0;runGoal=n;runStart=updates;
   try{
     if(!evalBaseline)evaluateNow();
     for(let u=0;u<n&&training;u++){
-      const result=trainUpdate(net,trainEnvs,weights,config,lr);
+      const result=trainUpdate(net,trainEnvs,weights,config,lr,config.demoAssist>0?getDemoBank(config.stage):null);
       trainEnvs=result.envs;latestStats=result.stats;updates++;run=u+1;history.push(latestStats.reward);diagnostics.push(recordDiagnostics(latestStats));if(history.length>MAX_HISTORY){history.shift();diagnostics.shift()}
-      if(updates%25===0)evaluateNow();else chart();
+      if(updates%25===0){evaluateNow();if(prepareMasteredStage())break}else chart();
       // Yield to the UI, so the counter and chart are redrawn during all runs.
       await new Promise(r=>setTimeout(r,0));
     }
-    evaluateNow();notice('Run recorded '+run+' additional PPO updates (total '+updates+').','training');
+    evaluateNow();prepareMasteredStage();
+    if(preparedNext==='complete')notice('Stage 3D mastered. Save checkpoint; reduce practice to 50%, then 25%, then 0% manually.','training');
+    else if(preparedNext)notice('Mastered '+stageNames[config.stage]+'. Next stage selected; save this checkpoint before Start. Total '+updates+' updates.','training');
+    else notice('Run recorded '+run+' additional PPO updates (total '+updates+').','training');
   }catch(e){notice('Training stopped: '+e.message,'training');console.error(e)}
-  finally{training=false;$('train').disabled=false;resetPreview(true);chart()}
+  finally{training=false;$('train').disabled=false;if(preparedNext&&preparedNext!=='complete')selectNextStage(preparedNext);else resetPreview(true);chart()}
 };
-$('stop').onclick=()=>training=false;
-$('easy-setup').onclick=()=>{if(!idle())return;$('practice').value='100';$('practice-stage').value='center';$('gravity').value='300';$('guidance').value='2';$('entropy').value='.02';resetPreview(true);notice('Easy one-line settings selected. For the benchmark architecture, select 32×32, build it, then Start PPO training.','training')};
-$('evaluate').onclick=()=>{if(!idle())return;evaluateNow();notice('Greedy actor evaluated on three fixed empty-board games.','training')};
+$('stop').onclick=()=>{training=false;warmStop=true};
+$('easy-setup').onclick=()=>{if(!idle())return;$('practice').value='100';$('practice-stage').value='center';$('demo-assist').value='0';$('gravity').value='300';$('guidance').value='2';$('entropy').value='.02';resetPreview(true);notice('Easy one-line settings selected. For the benchmark architecture, select 32×32, build it, then Start PPO training.','training')};
+$('evaluate').onclick=()=>{if(!idle())return;evaluateNow();notice('Greedy actor evaluated on the applied stage and three fixed empty-board games.','training')};
+$('setup-3a').onclick=()=>{if(!idle())return;selectNextStage('io');notice('Stage 3A settings selected. Keep your trained weights. Click Start PPO training.','training')};
+function getDemoBank(stage){
+  if(demoBankStage!==stage||!demoBank){demoBank=makeDemonstrations(stage,12000,game.seeded(6373+game.STAGE_ORDER.indexOf(stage)*97));demoBankStage=stage}
+  return demoBank;
+}
+$('warm-start').onclick=async()=>{
+  if(!idle())return;
+  let next;try{next=readConfig()}catch(e){notice(e.message,'training');return}
+  if(!game.newStage(next.stage)||next.practice!==100)return notice('Select Stage 3A–3D and 100% practice first.','training');
+  if(proposedHidden().join(',')!==hidden.join(','))return notice('Restore your trained architecture or build the proposed network first.','training');
+  if(Object.keys(game.defaults).some(k=>Number($('r_'+k).value)!==weights[k]))return notice('Apply the edited rewards first.','training');
+  if(!confirm('Warm-start will update the existing actor using optional supervised demonstrations, not PPO. Save a checkpoint first. Continue?'))return;
+  warming=true;warmStop=false;previewRunning=false;$('warm-start').disabled=true;$('train').disabled=true;renderPreview();
+  let epoch=0,before,best=null,bestEval=null;
+  try{
+    config=next;net.resetOptimizer();trainEnvs=newTrainingEnvs(config.stage);resetMetrics();
+    const data=getDemoBank(config.stage);
+    const evaluate=()=>game.evaluatePractice(net,config.stage,weights,config.gravity);
+    before=evaluate();bestEval=before;best=net.toJSON();
+    for(let i=0;i<15&&!warmStop;i++){
+      const m=imitationEpoch(net,data),ev=evaluate();epoch=i+1;
+      if(ev.cleared>bestEval.cleared){bestEval=ev;best=net.toJSON()}
+      $('warm-status').textContent='Demonstration epoch '+epoch+'/15 · label accuracy '+fmt(100*m.accuracy,1)+'% · greedy clear '+fmt(100*ev.cleared/ev.trials,0)+'% · best '+fmt(100*bestEval.cleared/bestEval.trials,0)+'%';
+      await new Promise(r=>setTimeout(r,0))
+    }
+    // Keep the best evaluated actor, not simply the last epoch. Reset Adam
+    // because the next update uses a different PPO objective.
+    net.load(best);net.resetOptimizer();trainEnvs=newTrainingEnvs(config.stage);resetMetrics();
+    lastWarmStart={stage:config.stage,epochs:epoch,before:before.cleared/before.trials,after:bestEval.cleared/bestEval.trials};
+    evaluateNow();
+    $('warm-status').textContent='Warm-start complete · '+fmt(100*lastWarmStart.before,0)+'% → '+fmt(100*lastWarmStart.after,0)+'% greedy success · '+epoch+' supervised epochs · no PPO updates counted. Save checkpoint, then Start PPO.';
+  }catch(e){notice('Warm-start stopped: '+e.message,'training')}
+  finally{warming=false;$('warm-start').disabled=false;$('train').disabled=false;resetPreview(true);chart()}
+};
+$('restore-best').onclick=()=>{
+  if(!idle()||!bestNetwork)return;
+  if(!confirm('Restore the best greedy-evaluated actor for this stage? This retains the total PPO update counter but resets optimizer and comparison charts.'))return;
+  net.load(bestNetwork);trainEnvs=newTrainingEnvs(config.stage);resetMetrics();resetPreview(true);evaluateNow();
+  notice('Best evaluated actor restored; optimizer reset. Save checkpoint before proceeding.','training');
+};
 function checkpoint(){
-  return {version:2,hidden,network:net.toJSON(),weights,history,diagnostics,updates,lr:Number($('lr').value),gravity:config.gravity*100,config:{...config},optimizer:net.optimizerState(),latestStats,evalBaseline,evalLatest,practiceBaseline,practiceLatest};
+  return {version:2,hidden,network:net.toJSON(),weights,history,diagnostics,updates,lr:Number($('lr').value),gravity:config.gravity*100,config:{...config},optimizer:net.optimizerState(),masteryStreak,lastMasteryUpdate,lastWarmStart,bestPractice,bestNetwork,latestStats,evalBaseline,evalLatest,practiceBaseline,practiceLatest};
 }
 function validConfig(c){
-  return c&&Number.isInteger(c.gravity)&&c.gravity>=1&&c.gravity<=20&&Number.isFinite(c.entropy)&&c.entropy>=0&&c.entropy<=.2&&Number.isFinite(c.guidance)&&c.guidance>=0&&c.guidance<=5&&Number.isInteger(c.practice)&&c.practice>=0&&c.practice<=100&&["center","square","mixed"].includes(c.stage);
+  return c&&Number.isInteger(c.gravity)&&c.gravity>=1&&c.gravity<=20&&Number.isFinite(c.entropy)&&c.entropy>=0&&c.entropy<=.2&&Number.isFinite(c.guidance)&&c.guidance>=0&&c.guidance<=5&&Number.isInteger(c.practice)&&c.practice>=0&&c.practice<=100&&Object.hasOwn(game.STAGES,c.stage)&&Number.isFinite(c.demoAssist)&&c.demoAssist>=0&&c.demoAssist<=10&&(!c.demoAssist||(game.newStage(c.stage)&&c.practice===100));
 }
 function load(c){
   if(!idle())return;
@@ -317,10 +393,11 @@ function load(c){
   const n=new Net(33,c.hidden,5);
   if(JSON.stringify(c.network.architecture)!==JSON.stringify(n.layers)||!['weights','biases'].every(k=>Array.isArray(c.network[k])&&c.network[k].length===n.W.length&&c.network[k].every((a,i)=>Array.isArray(a)&&a.length===(k==='weights'?n.W[i]:n.B[i]).length&&a.every(Number.isFinite))))throw Error('Invalid network');
   if(!Object.keys(game.defaults).every(k=>Number.isFinite(c.weights?.[k])&&c.weights[k]>=0&&c.weights[k]<=100)||!Array.isArray(c.history)||!c.history.every(Number.isFinite)||!Number.isInteger(c.updates)||c.updates<0||c.history.length>c.updates)throw Error('Invalid checkpoint metadata');
-  const nc={...(c.config??{gravity:Math.max(1,Math.min(20,Math.round(Number(c.gravity)/100)||5)),entropy:.02,guidance:1,practice:0}),stage:c.config?.stage??"mixed"};
+  const nc={...(c.config??{gravity:Math.max(1,Math.min(20,Math.round(Number(c.gravity)/100)||5)),entropy:.02,guidance:1,practice:0}),stage:c.config?.stage??"mixed",demoAssist:c.config?.demoAssist??0};
   if(!validConfig(nc))throw Error('Invalid training settings');
   n.load(c.network);n.restoreOptimizer(c.optimizer);
-  net=n;hidden=c.hidden;weights=c.weights;history=c.history.slice(-MAX_HISTORY);updates=c.updates;config=nc;
+  net=n;hidden=c.hidden;weights=c.weights;history=c.history.slice(-MAX_HISTORY);updates=c.updates;config=nc;masteryStreak=Number.isInteger(c.masteryStreak)&&c.masteryStreak>=0&&Number.isInteger(c.lastMasteryUpdate)&&c.lastMasteryUpdate<=updates?c.masteryStreak:0;lastMasteryUpdate=masteryStreak?c.lastMasteryUpdate:-1;preparedNext=null;lastWarmStart=c.lastWarmStart??null;demoBank=null;demoBankStage=null;
+  $('warm-status').textContent=lastWarmStart&&Number.isFinite(lastWarmStart.after)?'Loaded checkpoint includes demonstration warm-start. Best greedy success: '+fmt(100*lastWarmStart.after,0)+'%':'';
   latestStats=c.latestStats&&Object.values(c.latestStats).every(Number.isFinite)?c.latestStats:null;
   // V7 and earlier files have real reward history but no diagnostic history.
   const aligned=Array.isArray(c.diagnostics)&&c.diagnostics.length===c.history.length;
@@ -329,7 +406,14 @@ function load(c){
   if(!aligned&&diagnostics.length&&latestStats)diagnostics[diagnostics.length-1]=recordDiagnostics(latestStats);
 
   const validEval=o=>o&&['reward','lines','ticks','finished','games','limit','update'].every(k=>Number.isFinite(o[k]));
-  evalBaseline=validEval(c.evalBaseline)?c.evalBaseline:null;evalLatest=validEval(c.evalLatest)?c.evalLatest:null;const validP=o=>o&&["cleared","trials","reward","ticks","update"].every(k=>Number.isFinite(o[k]));practiceBaseline=validP(c.practiceBaseline)?c.practiceBaseline:null;practiceLatest=validP(c.practiceLatest)?c.practiceLatest:null;
+  evalBaseline=validEval(c.evalBaseline)?c.evalBaseline:null;evalLatest=validEval(c.evalLatest)?c.evalLatest:null;const validP=o=>o&&["cleared","trials","reward","ticks","update"].every(k=>Number.isFinite(o[k]));const cleanP=o=>{if(!validP(o))return null;const v={...o};if(!Array.isArray(v.byPiece)||v.byPiece.length!==7||!v.byPiece.every(r=>Number.isInteger(r?.cleared)&&Number.isInteger(r?.trials)&&r.cleared>=0&&r.trials>=r.cleared))delete v.byPiece;return v};practiceBaseline=cleanP(c.practiceBaseline);practiceLatest=cleanP(c.practiceLatest);
+  bestPractice=cleanP(c.bestPractice);bestNetwork=null;
+  const bn=c.bestNetwork;
+  if(bestPractice&&bn&&JSON.stringify(bn.architecture)===JSON.stringify(n.layers)&&['weights','biases'].every(k=>Array.isArray(bn[k])&&bn[k].length===n.W.length&&bn[k].every((a,i)=>Array.isArray(a)&&a.length===(k==='weights'?n.W[i]:n.B[i]).length&&a.every(Number.isFinite))))bestNetwork=bn;
+  else if(practiceLatest?.update===updates){bestPractice=practiceLatest;bestNetwork=n.toJSON()}
+  else bestPractice=null;
+
+  if(!practiceLatest?.byPiece){masteryStreak=0;lastMasteryUpdate=-1}
   if(diagnostics.length&&practiceLatest?.update===updates&&practiceLatest.trials>0){diagnostics[diagnostics.length-1]??={shaped:null,success:null,entropy:null,greedy:null};diagnostics.at(-1).greedy=100*practiceLatest.cleared/practiceLatest.trials;}
   $('lr').value=Number.isFinite(c.lr)?c.lr:.0007;trainEnvs=newTrainingEnvs(config.stage);syncConfig();sync();notice('Checkpoint loaded; ready to continue training','checkpoint');
 }

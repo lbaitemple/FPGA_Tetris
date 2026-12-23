@@ -20,7 +20,7 @@ export class Net {
    }
    this.opt=JSON.parse(JSON.stringify(o))
  }
- adam(g,count,lr){
+ adam(g,count,lr,heightGain=1){
    if(!this.opt)this.opt={t:0,m:this.zeroGrad(),v:this.zeroGrad()};
    let sq=0;for(const p of ['dw','db'])for(const a of g[p])for(const v of a)sq+=(v/count)**2;
    if(!Number.isFinite(sq))throw Error('Non-finite training gradient');
@@ -29,10 +29,11 @@ export class Net {
      const d=g[p][l][j]*scale;
      const m=o.m[p][l][j]=b1*o.m[p][l][j]+(1-b1)*d;
      const v=o.v[p][l][j]=b2*o.v[p][l][j]+(1-b2)*d*d;
-     params[l][j]-=lr*(m/c1)/(Math.sqrt(v/c2)+1e-8);
+     const gain=p==="dw"&&l===0&&this.d===33&&j%33>=13&&j%33<23?heightGain:1;
+     params[l][j]-=gain*lr*(m/c1)/(Math.sqrt(v/c2)+1e-8);
    }
  }
- update(batch,epochs=4,lr=.0007,entropy=.02,minibatch=64){
+ update(batch,epochs=4,lr=.0007,entropy=.02,minibatch=64,demonstrations=null,demoCoef=0,heightGain=1){
    if(!batch.length)throw Error('Empty PPO rollout');
    const adv=batch.map(t=>t.adv),mean=adv.reduce((a,b)=>a+b,0)/adv.length,sd=Math.sqrt(adv.reduce((a,b)=>a+(b-mean)**2,0)/adv.length+1e-8);
    const index=Array.from({length:batch.length},(_,i)=>i);let entropySum=0,klSum=0,clips=0,samples=0;
@@ -48,9 +49,15 @@ export class Net {
          for(let j=0;j<this.a;j++)dout[j]=coef*((j===t.a?1:0)-probs[j])+entropy*probs[j]*(logs[j]-meanLog);
          // Huber value loss prevents an unusually large terminal reward from dominating the shared trunk.
          dout[this.a]=.5*Math.max(-5,Math.min(5,z.v-t.ret));
-         this.accumulate(z,dout,g);entropySum-=meanLog;klSum+=ratio-1-logRatio;clips+=Math.abs(ratio-1)>.2?1:0;samples++;
+         this.accumulate(z,dout,g);
+         if(demoCoef>0&&demonstrations?.length){
+           const d=demonstrations[Math.floor(Math.random()*demonstrations.length)],tch=this.forward(d.x);
+           const grad=tch.p.map((p,j)=>demoCoef*(p-(j===d.a?1:0)));grad.push(0);
+           this.accumulate(tch,grad,g)
+         }
+         entropySum-=meanLog;klSum+=ratio-1-logRatio;clips+=Math.abs(ratio-1)>.2?1:0;samples++;
        }
-       this.adam(g,end-offset,lr)
+       this.adam(g,end-offset,lr,heightGain)
      }
    }
    return {entropy:entropySum/samples,kl:klSum/samples,clipFraction:clips/samples}

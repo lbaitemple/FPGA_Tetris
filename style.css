@@ -73,3 +73,7 @@ button:disabled{opacity:.46;cursor:not-allowed}
 @media(max-width:800px){.diagnostic-grid{grid-template-columns:1fr}}
 
 @media(min-width:1000px){.monitor-metrics{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+.advance-control{display:flex;gap:8px;align-items:center;font-size:13px;color:#d4e3ec;margin-top:10px}
+.advance-control input{width:auto!important;margin:0!important;accent-color:#62dfc3}
+.piece-table{margin-bottom:16px}.piece-table td:first-child{font-weight:650;color:#e3eef7}
