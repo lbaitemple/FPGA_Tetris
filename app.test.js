@@ -140,4 +140,46 @@ const warmRun=$('warm-start').click();$('stop').click();await warmRun;
 $('local').click();const warmed=JSON.parse(storage.get('tetris-ppo-v2'));
 assert.equal(warmed.updates,restoredBest.updates);assert.equal(warmed.lastWarmStart.stage,'io');assert.equal(warmed.lastWarmStart.epochs,1);assert.equal(warmed.history.length,0);
 assert.match($('warm-status').textContent,/no PPO updates counted/);assert.equal(warmed.config.demoAssist,8);
+// Target mode: already-mastered actor must stop before any additional update.
+storage.set('tetris-ppo-v2',JSON.stringify(sample));$('restore').click();
+$('training-mode').value='target';$('training-mode').onchange();
+$('target-success').value='90';$('target-piece').value='90';$('target-confirmations').value='1';$('target-cap').value='0';$('target-confirmations').onchange();
+await $('train').click();assert.match($('training-notice').textContent,/Target reached: 100%/);
+assert.match($('progress').textContent,/200 PPO updates/);
+let targetSaved=JSON.parse(storage.get('tetris-ppo-target-v10'));
+assert.equal(targetSaved.updates,200);assert.equal(targetSaved.targetPlan.overall,90);assert.equal(targetSaved.targetPlan.mode,'target');
+assert.deepEqual(targetSaved.network,sample.network);assert.equal(JSON.parse(storage.get('tetris-ppo-v2')).updates,200);
+assert.match($('target-progress').textContent,/100% \/ 90% target/);
+// Cap: require ten distinct confirmations and allow only one additional update.
+$('target-confirmations').value='10';$('target-confirmations').onchange();
+$('target-cap').value='1';$('target-cap').onchange();
+await $('train').click();assert.match($('training-notice').textContent,/Update cap reached/);
+$('local').click();let capped=JSON.parse(storage.get('tetris-ppo-v2'));
+assert.equal(capped.updates,201);assert.equal(capped.history.length,201);assert(capped.masteryStreak<10);
+assert.equal(JSON.parse(storage.get('tetris-ppo-target-v10')).updates,200);
+// Adjust target during active run; the change affects only the success confirmation,
+// not the active network or previously recorded reward history.
+$('target-cap').value='2';$('target-cap').onchange();
+const liveRun=$('train').click();
+$('target-success').value='1';$('target-piece').value='0';$('target-confirmations').value='1';$('target-success').onchange();
+await liveRun;assert.match($('training-notice').textContent,/Target reached/);
+$('local').click();const live=JSON.parse(storage.get('tetris-ppo-v2'));
+assert.equal(live.updates,203);assert.equal(live.history.length,203);assert.deepEqual(live.history.slice(0,201),capped.history);
+assert.equal(live.targetPlan.overall,1);assert.equal(live.targetPlan.perPiece,0);
+assert.equal(JSON.parse(storage.get('tetris-ppo-target-v10')).updates,203);
+// No-limit run can be paused, even if the target cannot yet be confirmed.
+$('target-success').value='100';$('target-piece').value='100';$('target-confirmations').value='10';$('target-cap').value='0';$('target-success').onchange();
+const unlimited=$('train').click();$('stop').click();await unlimited;
+assert.match($('training-notice').textContent,/Paused after 1 additional PPO updates/);
+$('local').click();const paused=JSON.parse(storage.get('tetris-ppo-v2'));
+assert.equal(paused.updates,204);assert.equal(paused.history.length,204);assert.equal(paused.targetPlan.cap,0);
+// Restore successful target checkpoint, independent of the regular save.
+$('restore-target').click();assert.match($('progress').textContent,/203 PPO updates/);assert.equal($('target-success').value,'1');
+storage.set('tetris-ppo-v2',JSON.stringify(sample));$('restore').click();
+$('training-mode').value='target';$('target-success').value='90';$('target-piece').value='90';$('target-confirmations').value='1';$('target-cap').value='0';$('training-mode').onchange();
+$('auto-advance').checked=true;await $('train').click();
+assert.equal($('practice-stage').value,'square');assert.match($('applied-stage').textContent,/Stage 1/);
+assert.equal(JSON.parse(storage.get('tetris-ppo-target-v10')).config.stage,'center');
+assert.equal(JSON.parse(storage.get('tetris-ppo-target-v10')).updates,200);
+assert.match($('training-notice').textContent,/Next stage selected/);
 console.log('Exact standalone HTML integration passed: '+(blocked?'restricted Web Serial does not block startup or training':'gameplay, mock serial action, pause, timeout and reconnect')+', reward editor, PPO update and checkpoint.');

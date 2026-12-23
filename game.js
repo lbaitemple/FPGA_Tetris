@@ -112,10 +112,11 @@ export function evaluatePractice(net,stage,w=defaults,gravity=3,trials=100){
   }
   return {cleared,trials,reward:reward/trials,ticks:ticks/trials,byPiece};
 }
-export function mastery(result,stage){
-  if(!result||!result.trials||result.cleared/result.trials<.95)return false;
+export function mastery(result,stage,overall=95,perPiece=90){
+  if(!result||!result.trials||100*result.cleared/result.trials<overall)return false;
+  if(perPiece===0)return true;
   return STAGES[stage].pieces.every(type=>{
-    const row=result.byPiece?.[type];return row&&row.trials>0&&row.cleared/row.trials>=.9;
+    const row=result.byPiece?.[type];return row&&row.trials>0&&100*row.cleared/row.trials>=perPiece;
   });
 }
 

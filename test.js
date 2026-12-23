@@ -20,3 +20,9 @@ for(const stage of ['io','iot','iotjl','all']){
 const perfect={cleared:100,trials:100,byPiece:g.PIECE_NAMES.map((_,i)=>({cleared:i<2?50:0,trials:i<2?50:0}))};
 assert(g.mastery(perfect,'io'));assert(!g.mastery({...perfect,cleared:94},'io'));assert(!g.mastery(perfect,'all'));
 console.log('All V9 stages generate solvable exercises; stratified evaluation and mastery checks passed');
+
+// Adjustable success criteria: 90% aggregate with a weak piece must only
+// qualify if the user explicitly disables/reduces the per-piece threshold.
+const uneven={cleared:90,trials:100,byPiece:g.PIECE_NAMES.map((_,i)=>({cleared:i===0?40:i===1?50:0,trials:i<2?50:0}))};
+assert(g.mastery(uneven,'io',90,0));assert(g.mastery(uneven,'io',90,80));assert(!g.mastery(uneven,'io',90,90));assert(!g.mastery(uneven,'io',91,0));
+console.log('Adjustable overall and per-piece mastery thresholds verified');
