@@ -1,14 +1,35 @@
-# FPGA Tetris PPO Lab V10 — Standalone HTML & USB-UART
+# FPGA Tetris PPO Lab V11 — Standalone HTML & USB-UART
 
 ## Quick start
 
-V10 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V10 HTML is identical to the `index.html` in the ZIP.
+V11 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V11 HTML is identical to the `index.html` in the ZIP.
 
 For FPGA communication, use desktop Chrome/Edge at an HTTPS or localhost URL. Run `python3 -m http.server 8000` from this directory and open http://localhost:8000/, or upload `index.html` to your GitHub Pages repository root. Chrome may restrict USB-UART access in certain contexts. Unsupported/blocked Web Serial does not stop the rest of the application from loading.
 
-The top header displays **V10**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V10" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
+The top header displays **V11**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V11" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
 
 Source files are included for educational development. To make changes, edit `template.html`, `style.css`, or the JavaScript modules and run `npm run build` using Node 20 or later. This creates the complete standalone `index.html`. You only need that one generated file for GitHub Pages; separate sources are optional.
+
+## V11: native WebGPU PPO on Apple Silicon
+No external models, libraries, CDN or Python installation is required. The standalone HTML contains the native WGSL kernels. Use a recent desktop Chrome/Edge with hardware acceleration enabled at GitHub Pages (HTTPS) or localhost; local HTML may work if the browser treats it as a secure context. The GPU adapter is requested with high-performance preference and identifies itself when the browser makes that information available.
+
+### Recommended workflow on M3 Max
+1. Save a downloadable JSON checkpoint from V10. Load it in V11; **do not rebuild the actor**. The older total action count is inferred as updates × 500, and V11 tracks the exact sum of variable rollout lengths.
+2. Click **M3 Max starting preset**: WebGPU backend, 32 independent game environments, 2,048 actions per update, PPO minibatch 128, GPU rollout inference off. This is a starting experiment, not an established fastest setting. Keep the existing stage, reward settings, learning rate, network and target.
+3. Click **Test WebGPU & CPU parity**. The button compiles the actual WGSL, compares two forward passes and a tiny PPO update against CPU copies, reports device information and numerical error, and leaves the learned actor and optimizer unchanged. If the test fails, use CPU and report the displayed error. WebGPU initialization/training errors do not silently switch to CPU or count a failed update.
+4. Start with fixed 10–20 updates then compare the wall and compute actions/sec on CPU and GPU with *identical* rollout size, number of environments, minibatch, curriculum and network. Load the same initial checkpoint before each benchmark to reduce training-state differences. After benchmarking, reselect Train until target.
+5. Optional: enable **GPU batched rollout inference** (at least 8 environments). This sends a batch of observation vectors and returns logits/values every environment step. For small networks the readback overhead may reduce speed; it is off by default. GPU mode always accelerates PPO optimization attempt; it never runs the browser environment physics on the GPU.
+6. Try 16, 32 or 64 lanes, 1,024–4,096 rollout actions and minibatches 64/128/256. More lanes with a fixed rollout shorten the individual sequences used for GAE. More rollout actions change update cadence; success evaluation every 25 PPO updates then occurs after more game actions. Actual learning and GPU speed are not guaranteed to improve.
+
+### GPU computation and accounting
+- Native WebGPU kernels use one workgroup per sample to calculate actor/critic forward and backprop, one parallel invocation per parameter for minibatch gradient reduction, workgroup reduction for gradient-norm clipping and metrics, then parallel Adam weight/moment updates. Optional teacher examples contribute the same auxiliary cross-entropy loss as CPU V10. GPU calculations use float32; CPU uses JavaScript numbers. The original actor and optimizer are committed back from the GPU only after a successful readback. The optional supervised warm-start and greedy evaluation remain CPU-based.
+- "Parallel environments" are independent environment lanes advanced in interleaved batches on the browser thread, not multiple CPU worker threads. GAE is separate per lane and respects terminal transitions. Practice/normal action totals match the selected fraction exactly to the nearest action.
+- The total action counter is exact for V11. Changing rollout length retains actor, optimizer and total count but starts a fresh reward-comparison chart (raw reward per rollout depends on length). CPU/GPU selection, lane count and minibatch changes leave the existing reward curve intact when rollout length is unchanged. The compute setup is saved in checkpoints. Older checkpoints default to CPU, 1 lane, 500 rollout actions, minibatch 64.
+- Throughput cards report actions/sec and updates/sec for the last 20 successful updates, mean rollout/optimization times, and wall actions/sec for the current/completed run (including periodic evaluation and graph drawing, excluding startup/adapter compilation). CPU and GPU must use identical settings for a useful comparison.
+- FPGA actor float and Q8.8 exports, 33 observations, 5 actions, checkpoint targets and manual gameplay remain unchanged.
+
+### Tests and limitations
+`npm test` runs engine, UART, parallel-rollout action accounting, CPU-reference WebGPU *host* orchestration and checkpoint packing, and standalone mocked-DOM integration tests. The host mock does NOT compile or execute WGSL on hardware. This development environment has no usable native WebGPU adapter/browser binary, so the real GPU path and actual M3 Max speedup have not been verified here. Use the on-device parity button before starting GPU training. Optional real browser test: install Playwright and run `CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" HEADLESS=0 node webgpu-browser.test.cjs` on Mac; it tests actual shader execution, optimizer and batched inference. Browser availability and adapter support depend on the local system. No speed-up or learning-convergence claim is made.
 
 ## V10: train until a configurable success target
 1. Load your saved V9 JSON checkpoint (or Restore browser checkpoint on the same origin). Do not build a new network.

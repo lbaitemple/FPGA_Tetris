@@ -182,4 +182,21 @@ assert.equal($('practice-stage').value,'square');assert.match($('applied-stage')
 assert.equal(JSON.parse(storage.get('tetris-ppo-target-v10')).config.stage,'center');
 assert.equal(JSON.parse(storage.get('tetris-ppo-target-v10')).updates,200);
 assert.match($('training-notice').textContent,/Next stage selected/);
+// V11 compute controls, variable rollout count and backwards-compatible checkpoint.
+$('auto-advance').checked=false;
+storage.set('tetris-ppo-v2',JSON.stringify(sample));$('restore').click();
+assert.equal($('compute-backend').value,'cpu');assert.equal($('rollout-size').value,'500');assert.match($('progress').textContent,/100,000 simulated training actions/);
+$('m3-preset').click();assert.equal($('compute-backend').value,'webgpu');assert.equal($('parallel-envs').value,'32');assert.equal($('rollout-size').value,'2048');assert.equal($('minibatch-size').value,'128');
+await $('test-webgpu').click();assert.match($('gpu-status').textContent,/WebGPU test failed/); // No GPU on mocked DOM.
+$('compute-backend').value='cpu';$('compute-backend').onchange();
+$('parallel-envs').value='8';$('rollout-size').value='256';$('minibatch-size').value='32';$('training-mode').value='fixed';$('training-mode').onchange();$('updates').value='2';
+await $('train').click();$('local').click();
+const v11=JSON.parse(storage.get('tetris-ppo-v2'));
+assert.equal(v11.updates,202);assert.equal(v11.totalActions,100512);assert.equal(v11.compute.rollout,256);assert.equal(v11.compute.parallel,8);
+assert.equal(v11.history.length,2);assert.equal(v11.latestStats.practiceSteps,256);assert.match($('progress').textContent,/100,512 simulated training actions/);assert(Number($('perf-actions').textContent)>0);assert.match($('perf-optimize').textContent,/ms/);
+$('restore').click();assert.equal($('rollout-size').value,'256');assert.match($('progress').textContent,/100,512 simulated training actions/);
+// GPU initialization failure must be explicit and must not change weights or counts.
+$('compute-backend').value='webgpu';$('compute-backend').onchange();$('updates').value='1';
+await $('train').click();assert.match($('training-notice').textContent,/Training stopped: WebGPU/);
+$('local').click();const failedGPU=JSON.parse(storage.get('tetris-ppo-v2'));assert.equal(failedGPU.updates,202);assert.equal(failedGPU.totalActions,100512);assert.deepEqual(failedGPU.network,v11.network);
 console.log('Exact standalone HTML integration passed: '+(blocked?'restricted Web Serial does not block startup or training':'gameplay, mock serial action, pause, timeout and reconnect')+', reward editor, PPO update and checkpoint.');
