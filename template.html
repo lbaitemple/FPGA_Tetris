@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V5</title><!-- INLINE_STYLES --></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V5</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V5… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V6</title><!-- INLINE_STYLES --></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V6</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V6… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
 <div class="layout play-layout">
   <div>
     <div class="panel game-panel">
@@ -70,8 +70,8 @@
   </div>
   <div class="settings-grid">
     <section class="panel settings-panel"><h3>PPO Training Controls</h3>
-      <div class="form-grid training-fields"><label>Updates<input id="updates" type="number" value="50" min="1" max="10000"></label><label>Learning rate<input id="lr" type="number" value="0.0007" step="0.0001" min="0.00001" max="0.01"></label><label>Gravity (ms per row)<input id="gravity" type="number" value="500" min="100" step="100"></label></div>
-      <div class="button-row"><button id="train">Start PPO training</button><button id="stop">Pause</button></div><p id="progress">0 PPO updates · last rollout reward —</p><p id="training-notice" class="setting-status" aria-live="polite"></p>
+      <div class="form-grid training-fields"><label>Updates<input id="updates" type="number" value="50" min="1" max="10000"></label><label>Learning rate<input id="lr" type="number" value="0.0007" step="0.0001" min="0.00001" max="0.01"></label><label>Gravity (ms per row)<input id="gravity" type="number" value="500" min="100" max="2000" step="100"></label><label>Entropy coefficient<input id="entropy" type="number" value="0.02" min="0" max="0.2" step="0.005"></label><label>Placement guidance<input id="guidance" type="number" value="1" min="0" max="5" step="0.25"></label><label>Practice placement actions<select id="practice"><option value="0" selected>0% · Normal games</option><option value="25">25% practice</option><option value="50">50% practice</option><option value="75">75% practice</option><option value="100">100% practice</option></select></label></div><p class="small">PPO uses 500 simulated actions per update, Adam minibatches, and GAE. Placement guidance adds a potential-based training signal; 0 disables it. Practice exercises start near a nearly complete bottom row; normal gameplay is unchanged. Changing training conditions starts a new comparison curve.</p>
+      <div class="button-row"><button id="train">Start PPO training</button><button id="stop">Pause</button></div><p id="progress">0 PPO updates · 0 simulated training actions</p><p id="training-notice" class="setting-status" aria-live="polite"></p>
     </section>
     <section class="panel settings-panel"><h3>Checkpoints &amp; Actor Export</h3>
       <div class="button-row"><button id="save">Save checkpoint</button><button id="local">Save in browser</button><button id="restore">Restore browser checkpoint</button></div>
@@ -80,8 +80,25 @@
       <p id="checkpoint-notice" class="setting-status" aria-live="polite"></p><p class="small">Save the actor/critic, applied rewards, architecture, and training history for continued training.</p>
     </section>
   </div>
+  <section class="panel reward-monitor" aria-labelledby="reward-chart-title">
+    <div class="monitor-heading"><h3 id="reward-chart-title">Training reward — cumulative PPO updates</h3><span id="chart-range" class="small">No recorded rollouts</span></div>
+    <div class="monitor-metrics">
+      <div><span>Latest rollout reward</span><strong id="latest-reward">—</strong></div>
+      <div><span>25-update moving average</span><strong id="mean-reward">—</strong></div>
+      <div><span>Lines in last rollout</span><strong id="rollout-lines">—</strong></div>
+      <div><span>Policy entropy</span><strong id="entropy-stat">—</strong></div>
+    </div>
+    <div class="chart-key"><span><i class="key-raw"></i>Actual game reward / 500 training actions</span><span><i class="key-average"></i>25-update moving average</span><span><i class="key-latest"></i>Latest value</span></div>
+    <canvas id="chart" width="1050" height="320" aria-label="Cumulative reward and moving average chart"></canvas>
+    <p class="small">Raw rewards include the selected practice mix, not the additional PPO placement-guidance signal. A higher curve is better for the same reward and training settings; a flat curve can mean the actor has not improved.</p>
+  </section>
   <div class="settings-grid preview-grid">
     <section class="panel"><h3>Learned policy preview</h3><canvas id="preview" width="640" height="480"></canvas><p id="previewstats"></p><button id="newpreview">New game</button><button id="playpolicy">Play trained policy</button></section>
-    <section class="panel"><h3>Training reward</h3><canvas id="chart" width="640" height="240"></canvas></section>
+    <section class="panel settings-panel"><h3>Greedy actor evaluation · normal games</h3><p class="small">Three fixed piece sequences, empty board, no practice starts, no exploration and at most 1,500 actions per game. Evaluated before training, every 25 updates, and at each run's end.</p>
+      <div class="evaluation-row"><span>Initial policy</span><strong id="eval-base">—</strong></div>
+      <div class="evaluation-row"><span>Current policy</span><strong id="eval-latest">—</strong></div>
+      <p id="eval-meta" class="small">No evaluation yet</p><button id="evaluate">Evaluate current actor now</button>
+      <p class="small">Reward is mean return per evaluation game, not the training rollout total. Lines are mean lines cleared; check those first when assessing real game performance.</p>
+    </section>
   </div>
 </section></main><!-- INLINE_SCRIPTS --></body></html>

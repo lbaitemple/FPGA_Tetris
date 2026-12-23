@@ -77,4 +77,28 @@ $('layer-count').value='3';$('layer-count').onchange();assert.equal($('layer-row
 $('layer-3').value='12';$('layer-3').oninput();assert.match($('pending-hidden').textContent,/4 → 4 → 12/);
 $('reward-defaults').click();assert.equal($('r_line').value,5);
 $('restore').click();assert.match($('notice').textContent,/Checkpoint loaded/);assert.equal($('layer-count').value,'2');assert.equal($('layer-row-3').hidden,true);assert.equal(Number($('r_line').value),7);
+// A second Start must append rather than replace; unchanged Apply retains data.
+const old=JSON.parse(storage.get('tetris-ppo-v2'));
+$('apply').click();assert.match($('reward-status').textContent,/history retained/);
+await $('train').click();assert.match($('progress').textContent,/2 PPO updates/);
+$('local').click();let twice=JSON.parse(storage.get('tetris-ppo-v2'));
+assert.equal(twice.history.length,2);assert.equal(twice.history[0],old.history[0]);
+assert(twice.optimizer.t>old.optimizer.t);assert.match($('chart-range').textContent,/Updates 1–2/);
+assert(Number.isFinite(Number($('latest-reward').textContent)));
+assert(Number.isFinite(Number($('mean-reward').textContent)));
+assert.match($('eval-latest').textContent,/lines/);
+// Simulate a previously imported 500-update history, then record more updates.
+twice.history=Array.from({length:500},(_,i)=>-20+(i%9));twice.updates=500;
+storage.set('tetris-ppo-v2',JSON.stringify(twice));$('restore').click();
+await $('train').click();$('local').click();const long=JSON.parse(storage.get('tetris-ppo-v2'));
+assert.equal(long.history.length,501);assert.equal(long.updates,501);assert.equal(long.history[0],-20);
+assert.match($('chart-range').textContent,/Updates 1–501/);
+// Legacy V2-V5 import has no optimizer state or added settings.
+delete long.optimizer;delete long.config;delete long.evalBaseline;delete long.evalLatest;delete long.latestStats;
+storage.set('tetris-ppo-v2',JSON.stringify(long));$('restore').click();
+assert.match($('notice').textContent,/Checkpoint loaded/);
+await $('train').click();$('local').click();const legacy=JSON.parse(storage.get('tetris-ppo-v2'));
+assert.equal(legacy.history.length,502);assert.equal(legacy.updates,502);assert(legacy.optimizer.t>0);
+$('practice').value='50';await $('train').click();$('local').click();const changed=JSON.parse(storage.get('tetris-ppo-v2'));
+assert.equal(changed.history.length,1);assert.equal(changed.updates,503);assert.equal(changed.latestStats.normalSteps,250);assert.equal(changed.latestStats.practiceSteps,250);
 console.log('Exact standalone HTML integration passed: '+(blocked?'restricted Web Serial does not block startup or training':'gameplay, mock serial action, pause, timeout and reconnect')+', reward editor, PPO update and checkpoint.');

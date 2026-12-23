@@ -1,0 +1,190 @@
+{
+  "seed": 42,
+  "count": 400,
+  "architecture": [
+    33,
+    16,
+    16,
+    5
+  ],
+  "config": {
+    "gravity": 5,
+    "entropy": 0.02,
+    "guidance": 1,
+    "practice": 50
+  },
+  "initialEvaluation": {
+    "reward": -31.999999999999698,
+    "lines": 0,
+    "ticks": 686.6666666666666,
+    "finished": 3,
+    "games": 3,
+    "limit": 1500
+  },
+  "first20": {
+    "reward": -16.537500000000012,
+    "normalLines": 0,
+    "practiceLines": 0.55
+  },
+  "last20": {
+    "reward": -19.395000000000092,
+    "normalLines": 0,
+    "practiceLines": 0.55
+  },
+  "finalEvaluation": {
+    "update": 400,
+    "reward": -31.899999999999768,
+    "lines": 0,
+    "ticks": 655,
+    "finished": 3,
+    "games": 3,
+    "limit": 1500
+  },
+  "bestEvaluationLines": 0,
+  "evaluation": [
+    {
+      "update": 25,
+      "reward": -29.033333333333672,
+      "lines": 0,
+      "ticks": 455,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 50,
+      "reward": -40.06666666666607,
+      "lines": 0,
+      "ticks": 735,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 75,
+      "reward": -51.649999999999324,
+      "lines": 0,
+      "ticks": 600,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 100,
+      "reward": -52.91666666666637,
+      "lines": 0,
+      "ticks": 423.3333333333333,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 125,
+      "reward": -41.56666666666558,
+      "lines": 0,
+      "ticks": 840,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 150,
+      "reward": -46.34999999999917,
+      "lines": 0,
+      "ticks": 675,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 175,
+      "reward": -57.74999999999921,
+      "lines": 0,
+      "ticks": 1320,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 200,
+      "reward": -51.49999999999807,
+      "lines": 0,
+      "ticks": 1120,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 225,
+      "reward": -51.78333333333223,
+      "lines": 0,
+      "ticks": 731.6666666666666,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 250,
+      "reward": -25.683333333333593,
+      "lines": 0,
+      "ticks": 446.6666666666667,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 275,
+      "reward": -27.416666666667087,
+      "lines": 0,
+      "ticks": 506.6666666666667,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 300,
+      "reward": -31.566666666666475,
+      "lines": 0,
+      "ticks": 521.6666666666666,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 325,
+      "reward": -31.483333333333334,
+      "lines": 0,
+      "ticks": 530,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 350,
+      "reward": -30.233333333333263,
+      "lines": 0,
+      "ticks": 565,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 375,
+      "reward": -29.56666666666658,
+      "lines": 0,
+      "ticks": 566.6666666666666,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    },
+    {
+      "update": 400,
+      "reward": -31.899999999999768,
+      "lines": 0,
+      "ticks": 655,
+      "finished": 3,
+      "games": 3,
+      "limit": 1500
+    }
+  ]
+}

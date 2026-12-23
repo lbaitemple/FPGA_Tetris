@@ -47,6 +47,7 @@ const assert=require('node:assert/strict');
     await page.locator('#r_line').fill('7');await page.locator('#apply').click();assert.match(await page.locator('#reward-status').textContent(),/weights retained/);
     await page.locator('#updates').fill('1');await page.locator('#train').click();
     await page.waitForFunction(()=>document.querySelector('#progress').textContent.startsWith('1 PPO'));
+    await page.locator('#train').click();await page.waitForFunction(()=>document.querySelector('#progress').textContent.startsWith('2 PPO'));assert.match(await page.locator('#chart-range').textContent(),/Updates 1–2/);
     await page.locator('#local').click();await page.locator('#restore').click();assert.match(await page.locator('#notice').textContent(),/Checkpoint loaded/);
     assert.deepEqual(errors,[]);
     console.log('Chromium integration passed: manual game, serial connection, 33-value request, action reply, pause, timeout, reconnect, architecture, PPO update, checkpoint.');
