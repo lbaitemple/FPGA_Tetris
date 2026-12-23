@@ -60,3 +60,16 @@ button:disabled{opacity:.46;cursor:not-allowed}
 .evaluation-row{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #293b4c;padding:13px 0;gap:10px}.evaluation-row span{color:#a6b9ca}.evaluation-row strong{font-size:15px;color:#70f2c8;text-align:right}
 @media(max-width:800px){.monitor-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1000px){.monitor-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+/* V8 live diagnostics and curriculum preview */
+.diagnostic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.diagnostic-panel{background:#0d1723;border-radius:8px;border:1px solid #293b4c;padding:12px;min-width:0}
+.diagnostic-panel h3{margin:0 0 4px;font-size:15px}.diagnostic-panel p{margin:4px 0 8px}
+.diagnostic-panel canvas{display:block;width:100%;height:auto;box-sizing:border-box}
+.greedy-key{color:#b1a2fa}
+#preview-mode{width:100%;box-sizing:border-box;margin:4px 0}
+#preview-result{font-weight:650;color:#a6b9ca;margin:10px 0 4px}
+#preview-result[data-result=success]{color:#70f2c8}#preview-result[data-result=miss]{color:#f5ca7d}
+@media(max-width:800px){.diagnostic-grid{grid-template-columns:1fr}}
+
+@media(min-width:1000px){.monitor-metrics{grid-template-columns:repeat(6,minmax(0,1fr))}}

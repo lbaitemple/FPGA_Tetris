@@ -1,14 +1,21 @@
-# FPGA Tetris PPO Lab V7 — Standalone HTML & USB-UART
+# FPGA Tetris PPO Lab V8 — Standalone HTML & USB-UART
 
 ## Quick start
 
-V7 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V7 HTML is identical to the `index.html` in the ZIP.
+V8 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V8 HTML is identical to the `index.html` in the ZIP.
 
 For FPGA communication, use desktop Chrome/Edge at an HTTPS or localhost URL. Run `python3 -m http.server 8000` from this directory and open http://localhost:8000/, or upload `index.html` to your GitHub Pages repository root. Chrome may restrict USB-UART access in certain contexts. Unsupported/blocked Web Serial does not stop the rest of the application from loading.
 
-The top header displays **V7**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V7" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
+The top header displays **V8**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V8" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
 
 Source files are included for educational development. To make changes, edit `template.html`, `style.css`, or the JavaScript modules and run `npm run build` using Node 20 or later. This creates the complete standalone `index.html`. You only need that one generated file for GitHub Pages; separate sources are optional.
+
+## V8: preview and diagnostics
+- Load an existing V7 JSON checkpoint using **Load checkpoint**. All actor/critic parameters, Adam moments, reward weights, applied training settings, update counter, and existing raw reward chart are preserved. The browser storage key is unchanged, so Restore browser checkpoint also works on the same origin if a checkpoint was saved there.
+- The **Learned policy preview** now follows the selected practice settings by default, or choose Selected curriculum stage or Normal gameplay explicitly. Click **Play preview**. The practice attempt starts near a nearly completed bottom row and freezes at the first placement. Its outcome, reward, step count, attempts, and clear count are displayed. Click Play another attempt or New attempt to try again. Play full game switches to the normal Game tab.
+- Preview is greedy, independent of training, and paused during training. Training does not count preview attempts. The preview reflects currently selected controls; the Applied training label identifies configuration used by the current reward history. A new Start PPO training applies edited controls and resets the comparison chart only if settings differ.
+- The four separately scaled charts display actual reward, shaped PPO reward, sampled practice clear rate with greedy evaluation points, and policy entropy. All use the cumulative update index, and additional diagnostic metrics persist in checkpoints. V7 did not record these historical series, so older samples remain blank except for available last-rollout/evaluation values.
+- After Stage 1 reaches 95–100% consistently, save the checkpoint. Select Stage 2 · Square, random gap, 100% practice, 500 updates, and start PPO without building a new network. Stage changes intentionally start a fresh comparison chart while preserving learned weights. The next stage is manual, not automatic.
 
 ## Game and controller
 - **Human / keyboard:** left/right arrow, Z/X rotate, no key stays. On-screen buttons provide the same five actions.
@@ -60,17 +67,17 @@ Pong firmware cannot be used unchanged: Pong takes five observations and returns
 
 ## PPO and checkpoints
 
-The V7 header must display **V7** next to the title. Click **RL Training · Rewards & Network** or **Configure PPO rewards & network** in the Game tab. The first two cards are now **Actor Network — Hidden Layer Configuration** and **Reward Function — Editable Weights**, above the training controls, checkpoints and preview.
+The V8 header must display **V8** next to the title. Click **RL Training · Rewards & Network** or **Configure PPO rewards & network** in the Game tab. The first two cards are now **Actor Network — Hidden Layer Configuration** and **Reward Function — Editable Weights**, above the training controls, checkpoints and preview.
 
 Select an architecture preset or set the number of hidden layers (1–4), then edit each layer's neuron count (2–128). The proposed architecture and parameter/storage count update immediately. Click **Build new network** to apply (this resets weights). Edit any reward magnitude and click **Apply rewards** to retain weights and train with the new objective. Restore defaults fills in the five default magnitudes; apply them explicitly. If you try to start training with uncommitted architecture or reward edits, the lab prompts you to apply them first.
 
-To update an existing local or GitHub Pages installation, replace the old index.html with the complete new V7 index.html. Refresh (on Mac Chrome: Command+Shift+R), and confirm the V7 header. V7 has embedded scripts and styles; older external JS/CSS files are not loaded. V2/V3/V4/V5/V6 33-input checkpoints and the UART protocol are unchanged.
+To update an existing local or GitHub Pages installation, replace the old index.html with the complete new V8 index.html. Refresh (on Mac Chrome: Command+Shift+R), and confirm the V8 header. V8 has embedded scripts and styles; older external JS/CSS files are not loaded. V2/V3/V4/V5/V6 33-input checkpoints and the UART protocol are unchanged.
 
 The prior V2 reward editor, network presets (4×4, 8×8, 16×16, 16×32, 32×32, 64×64) and custom 1–4 hidden layers, policy preview, training graph and checkpoint format are retained. Apply changed rewards retains weights and clears the comparison chart. Applying identical rewards leaves history untouched. Save checkpoint stores shared actor/critic weights, architecture, rewards, cumulative update count, up to 10,000 rollout values, optimizer moments, evaluation statistics, learning rate, and training settings. Older V2–V5 checkpoints load with a fresh Adam optimizer. Loading restores these and starts a fresh rollout; random state is not saved. Browser storage is origin-specific. V2, V3, V4, V5 and V6 33-input checkpoints remain compatible. The original 26-input V1 checkpoints are incompatible. Building a new network resets training.
 
-### V7: reward monitor and faster one-line curriculum
+### V8: reward monitor and faster one-line curriculum
 
-- Previous versions kept only the newest 500 rollout points and automatically rescaled the graph; consecutive runs could look nearly identical. V7 retains the latest 10,000 points and labels absolute cumulative update numbers. Start PPO training adds to the current update count, without replacing the learned network or resetting the reward graph if settings remain the same.
+- Previous versions kept only the newest 500 rollout points and automatically rescaled the graph; consecutive runs could look nearly identical. V8 retains the latest 10,000 points and labels absolute cumulative update numbers. Start PPO training adds to the current update count, without replacing the learned network or resetting the reward graph if settings remain the same.
 - The chart displays real **game reward per 500 training actions** and a 25-update moving average, using actual sampled rewards (no manufactured improvement). The yellow marker identifies the latest rollout. Policy entropy and normal/practice lines cleared are visible. The fixed-piece-sequence evaluation compares the greedy policy on three empty-board games, up to 1,500 actions per game, at the start, every 25 updates, and at the end of each run. Evaluation is separate from stochastic training and its reward units are mean per episode rather than total per rollout.
 - PPO uses one shared hidden trunk, standard clipped policy gradients, four shuffled epochs of 64-sample minibatches, Adam with gradient-norm clipping, a Huber value loss, entropy bonus, and generalized advantage estimation (gamma=.995, lambda=.97). The Adam state is checkpointed.
 - The optional placement-guidance weight (default 1) adds gamma*Phi(next)-Phi(current) to PPO training rewards, where Phi is the bounded projected-landing heuristic computed from the current board and piece (line clears, change in holes, change in height, and a 0.15 bumpiness coefficient). This signal is NOT included in the plotted real game reward. It is not used at inference time. Set the weight to 0 to disable it.
