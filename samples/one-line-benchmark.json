@@ -1,0 +1,106 @@
+{
+  "seed": 42,
+  "config": {
+    "gravity": 3,
+    "entropy": 0.02,
+    "guidance": 2,
+    "practice": 100,
+    "stage": "center"
+  },
+  "architecture": [
+    33,
+    32,
+    32,
+    5
+  ],
+  "practiceBaseline": {
+    "cleared": 12,
+    "trials": 100,
+    "reward": 0.13059999999999897,
+    "ticks": 9.36,
+    "update": 0
+  },
+  "practiceLatest": {
+    "cleared": 100,
+    "trials": 100,
+    "reward": 6.019999999999933,
+    "ticks": 12,
+    "update": 200
+  },
+  "evalBaseline": {
+    "reward": -38.26333333333278,
+    "lines": 0,
+    "ticks": 407,
+    "finished": 3,
+    "games": 3,
+    "limit": 1500,
+    "update": 0
+  },
+  "evalLatest": {
+    "reward": -66.59666666666719,
+    "lines": 0,
+    "ticks": 362,
+    "finished": 3,
+    "games": 3,
+    "limit": 1500,
+    "update": 200
+  },
+  "records": [
+    {
+      "cleared": 12,
+      "trials": 100,
+      "reward": 0.13059999999999897,
+      "ticks": 9.36,
+      "update": 25
+    },
+    {
+      "cleared": 12,
+      "trials": 100,
+      "reward": 0.13059999999999897,
+      "ticks": 9.36,
+      "update": 50
+    },
+    {
+      "cleared": 100,
+      "trials": 100,
+      "reward": 6.019999999999933,
+      "ticks": 12,
+      "update": 75
+    },
+    {
+      "cleared": 44,
+      "trials": 100,
+      "reward": 1.9991999999999723,
+      "ticks": 10.32,
+      "update": 100
+    },
+    {
+      "cleared": 100,
+      "trials": 100,
+      "reward": 6.019999999999933,
+      "ticks": 12,
+      "update": 125
+    },
+    {
+      "cleared": 100,
+      "trials": 100,
+      "reward": 6.019999999999933,
+      "ticks": 12,
+      "update": 150
+    },
+    {
+      "cleared": 100,
+      "trials": 100,
+      "reward": 6.019999999999933,
+      "ticks": 12,
+      "update": 175
+    },
+    {
+      "cleared": 100,
+      "trials": 100,
+      "reward": 6.019999999999933,
+      "ticks": 12,
+      "update": 200
+    }
+  ]
+}

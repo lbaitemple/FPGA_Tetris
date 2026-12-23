@@ -38,9 +38,15 @@ export function evaluate(net,w=defaults,gravity=5,seeds=[1001,2027,9001],limit=1
 }
 // Optional curriculum: ordinary games mixed with reachable one-line placement
 // exercises. Only training uses these starts; game play and eval always start empty.
-export function trainingStart(practice=0,rng=Math.random){
+export function trainingStart(practice=0,rng=Math.random,stage="mixed"){
   const e=create(rng);
   if(rng()>=practice)return e;
+  if(stage==='center'||stage==='square'){
+    const targetX=stage==='center'?4:Math.floor(rng()*9);
+    e.p={type:1,rot:0,m:[[1,1],[1,1]],x:Math.floor(rng()*9),y:15};
+    e.board[19].fill(1);e.board[19][targetX]=e.board[19][targetX+1]=0;
+    e.practice=true;e.targetX=targetX;e.targetRot=0;return e;
+  }
   const rot=Math.floor(rng()*4);
   let target=e.p.m;for(let k=0;k<rot;k++)target=rotate(target,true);
   // The last occupied row is a reachable set of adjacent columns. All cells
@@ -49,6 +55,25 @@ export function trainingStart(practice=0,rng=Math.random){
   e.board[19].fill(1);
   target.at(-1).forEach((v,i)=>{if(v)e.board[19][left+i]=0});
   e.p.y=13;
-  e.practice=true;
+  e.practice=true;e.targetX=left;e.targetRot=rot;
   return e;
+}
+
+// Extra shaping for the placement curriculum only. The actor still receives
+// exactly the same 33 observations as in normal gameplay.
+export function practicePotential(e){
+  if(!e.practice||e.done||!Number.isInteger(e.targetX))return 0;
+  const dx=Math.abs(e.p.x-e.targetX)/9;
+  return -dx;
+}
+export function evaluatePractice(net,stage,w=defaults,gravity=3,trials=100){
+  let cleared=0,ticks=0,reward=0;
+  for(let i=0;i<trials;i++){
+    let e=trainingStart(1,seeded(91827+i*283),stage);
+    for(let j=0;j<300;j++){
+      const t=step(e,net.greedy(obs(e)),w,gravity);e=t.env;ticks++;reward+=t.reward;
+      if(t.locked||t.done){cleared+=+(e.lines>0);break}
+    }
+  }
+  return {cleared,trials,reward:reward/trials,ticks:ticks/trials};
 }
