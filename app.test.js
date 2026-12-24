@@ -49,6 +49,28 @@ assert(Number($('full-mean').textContent)>0);
 assert.match($('engine-results').textContent,/1 row PASS.*4 rows PASS/);
 assert.equal($('planner-success').textContent,'20/20');
 assert.equal(Number($('planner-mean').textContent),18.95);
+// Regression: V15 rejected normal-game target mode. The actual bundled trainer
+// must now execute two updates from the embedded 10-update direct starter.
+assert.match($('progress').textContent,/10 PPO updates/);
+$('training-mode').value='target';$('target-cap').value='2';$('training-mode').onchange();
+$('full-target-lines').value='32';$('full-target-rate').value='100';
+await $('train').click();assert.match($('progress').textContent,/12 PPO updates/);
+assert.match($('training-notice').textContent,/Update cap reached after 2 additional PPO updates/);
+assert.match($('target-progress').textContent,/Full-game evaluation/);
+$('verify-target').click();assert.match($('training-notice').textContent,/No PPO updates/);
+$('training-mode').value='fixed';$('training-mode').onchange();
+console.log('V16 normal target regression passed: actual movement PPO updates 10 -> 12.');
+// Verify planner training button executes real optimization, independently of movement PPO.
+$('planner-mode').value='fixed';$('planner-mode').onchange();$('planner-updates').value='2';
+await $('planner-train').click();
+assert.equal($('planner-attempted').textContent,'57');
+assert.match($('planner-train-status').textContent,/2 new PPO updates executed/);
+assert(Number.isFinite(Number($('planner-reward').textContent)));
+assert.match($('progress').textContent,/12 PPO updates/);
+$('planner-mode').value='target';$('planner-mode').onchange();$('planner-target-lines').value='32';$('planner-target-rate').value='100';$('planner-cap').value='1';
+await $('planner-train').click();assert.equal($('planner-attempted').textContent,'58');assert.match($('planner-train-status').textContent,/Update cap reached; target not met/);
+$('planner-mode').value='fixed';$('planner-mode').onchange();
+console.log('V16 placement PPO regression passed: 3 actual optimizer updates, separate attempted count and reward.');
 $('planner-compact').click();assert.equal($('planner-success').textContent,'20/20');assert.equal(Number($('planner-mean').textContent),18.95);
 $('planner-reference').click();assert.equal(Number($('planner-mean').textContent),22.35);$('planner-compact').click();assert.equal(Number($('planner-mean').textContent),18.95);
 $('planner-qtest').click();assert.match($('planner-qresult').textContent,/Software Q8.8/);
