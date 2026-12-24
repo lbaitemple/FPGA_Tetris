@@ -1,14 +1,23 @@
-# FPGA Tetris PPO Lab V11 — Standalone HTML & USB-UART
+# FPGA Tetris PPO Lab V12 — Standalone HTML & USB-UART
 
 ## Quick start
 
-V11 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V11 HTML is identical to the `index.html` in the ZIP.
+V12 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V12 HTML is identical to the `index.html` in the ZIP.
 
 For FPGA communication, use desktop Chrome/Edge at an HTTPS or localhost URL. Run `python3 -m http.server 8000` from this directory and open http://localhost:8000/, or upload `index.html` to your GitHub Pages repository root. Chrome may restrict USB-UART access in certain contexts. Unsupported/blocked Web Serial does not stop the rest of the application from loading.
 
-The top header displays **V11**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V11" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
+The top header displays **V12**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V12" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
 
 Source files are included for educational development. To make changes, edit `template.html`, `style.css`, or the JavaScript modules and run `npm run build` using Node 20 or later. This creates the complete standalone `index.html`. You only need that one generated file for GitHub Pages; separate sources are optional.
+
+## V12: adaptive curriculum and plateau recovery
+- Load your existing V11 checkpoint. Keep the architecture unchanged unless your FPGA implementation supports a new size.
+- Adaptive sampling (default on) allocates 40% of practice starts and demonstration examples uniformly and 60% according to squared per-piece failure rates. It is available for Stage 3A–3D. The fixed greedy evaluation remains stratified; the raw reward from adaptive rollouts can vary as the practice mix changes.
+- Best actor prioritizes the minimum active-piece success, then overall success, rather than merely aggregate. For target-mode runs, plateau patience (default 20 evaluations, roughly 500 updates) saves a separate checkpoint and stops if no better worst-piece/overall score occurs in that run. Zero disables this safeguard. It does not count as mastery or auto-advance the stage. **Restore plateau checkpoint** loads the snapshot; **Restore best evaluated actor** loads its best actor.
+- Optional **Adaptive targeted correction** uses supervised legal shortest-path demonstrations (including tied legal actions) and states visited by the actor, with weak-piece sampling. It is NOT PPO and does not increment cumulative PPO updates or simulated training-action counters. It resizes no layers, optionally reduces actor output scale (preserves float argmax before training), keeps an improved evaluated candidate, and resets Adam/curves only if an improved candidate is chosen. Save a checkpoint before correction. CPU only; browser responsiveness may be limited during each epoch.
+- Q8.8 range status reports clipped parameters. The export warns if any actor parameters exceed the representable range. **Evaluate float vs Q8.8 on 1,000 fresh trials** compares the applied practice stage, also reporting the Q8.8 fixed-seed score and fresh per-piece rates. This is a software reference using rounded Q8.8 inputs, integer MAC, arithmetic shift 8, ReLU, and signed 16-bit saturation. Verify your FPGA uses the same arithmetic; actual hardware has not been tested.
+- The independently provided repaired 16×16 checkpoint preserves the user’s 33 → 16 → 16 → 5 dimensions, cumulative PPO update/action counters, reward settings and compute configuration. It resets Adam and comparison charts, since the repair is supervised. Its current/fresh scores do not establish general empty-board gameplay mastery. The optional 32×32 result requires matching FPGA datapath/weight storage.
+- Run **Test WebGPU & CPU parity** on the Mac before additional PPO. CPU and GPU host tests are included; no on-device WebGPU or FPGA measurements are claimed.
 
 ## V11: native WebGPU PPO on Apple Silicon
 No external models, libraries, CDN or Python installation is required. The standalone HTML contains the native WGSL kernels. Use a recent desktop Chrome/Edge with hardware acceleration enabled at GitHub Pages (HTTPS) or localhost; local HTML may work if the browser treats it as a secure context. The GPU adapter is requested with high-performance preference and identifies itself when the browser makes that information available.

@@ -26,3 +26,14 @@ console.log('All V9 stages generate solvable exercises; stratified evaluation an
 const uneven={cleared:90,trials:100,byPiece:g.PIECE_NAMES.map((_,i)=>({cleared:i===0?40:i===1?50:0,trials:i<2?50:0}))};
 assert(g.mastery(uneven,'io',90,0));assert(g.mastery(uneven,'io',90,80));assert(!g.mastery(uneven,'io',90,90));assert(!g.mastery(uneven,'io',91,0));
 console.log('Adjustable overall and per-piece mastery thresholds verified');
+
+// V12: training can bias weak pieces without changing balanced evaluation.
+const {pieceSampling,sampledPiece,evaluationScore,weightedDemoBank,repairEpoch}=await import('./trainer.js');
+const {quantizedActor,actorQuantizationInfo,temperActor}=await import('./ppo.js');
+const weak={cleared:87,trials:100,byPiece:[20,20,19,0,0,15,13].map((cleared,i)=>({cleared,trials:[3,4].includes(i)?0:20}))};
+const probs=pieceSampling('iotjl',weak);assert(Math.abs(probs.reduce((a,v)=>a+v,0)-1)<1e-10);assert(probs[6]>probs[5]&&probs[5]>probs[0]);assert.equal(probs[3],0);assert.equal(probs[4],0);assert(probs[0]>=.08);assert.deepEqual(pieceSampling('iotjl',weak,false),[.2,.2,.2,0,0,.2,.2]);
+let draws=Array(7).fill(0),rng=g.seeded(42);for(let i=0;i<10000;i++)draws[sampledPiece(probs,rng)]++;assert(draws[6]>draws[5]&&draws[5]>draws[0]);
+const balanced={cleared:87,trials:100,byPiece:[18,18,17,0,0,17,17].map((cleared,i)=>({cleared,trials:[3,4].includes(i)?0:20}))};assert(evaluationScore(balanced,'iotjl')>evaluationScore(weak,'iotjl'));
+const qn=new Net(33,[4,4],5);qn.W.at(-1)[0]=300;assert.equal(actorQuantizationInfo(qn).clipped,1);const input=g.obs(g.create());const a=qn.greedy(input);assert(temperActor(qn)<1);assert.equal(qn.greedy(input),a);assert.equal(actorQuantizationInfo(qn).clipped,0);assert(quantizedActor(qn).greedy(input)>=0);
+const bank=[];for(let i=0;i<100;i++){let d;while(!d)d=g.sampleDemonstration('iotjl',rng,g.STAGES.iotjl.pieces[i%5]);bank.push(d)}assert(weightedDemoBank(bank,probs,1000).filter(d=>d.type===6).length>300);assert(Number.isFinite(repairEpoch(qn,bank,probs,128,.0001)));
+console.log('Adaptive sampling, worst-piece checkpoint ranking, targeted repair and Q8.8 reference verified');

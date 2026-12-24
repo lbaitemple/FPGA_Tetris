@@ -65,18 +65,18 @@ export const DEFAULT_COMPUTE={backend:'cpu',parallel:1,rollout:ROLLOUT,minibatch
 export function validCompute(c){
   return c&&['cpu','webgpu'].includes(c.backend)&&[1,8,16,32,64].includes(c.parallel)&&Number.isInteger(c.rollout)&&c.rollout>=64&&c.rollout<=8192&&[32,64,128,256].includes(c.minibatch)&&typeof c.gpuInference==='boolean';
 }
-export function newRolloutPool(config,compute=DEFAULT_COMPUTE){
+export function newRolloutPool(config,compute=DEFAULT_COMPUTE,sampling=null){
   const practiceSteps=Math.round(compute.rollout*config.practice/100),normalSteps=compute.rollout-practiceSteps;
   const n=compute.parallel;
   const normalCount=normalSteps===0?0:practiceSteps===0?n:Math.max(1,Math.round(n*normalSteps/compute.rollout));
   const practiceCount=practiceSteps===0?0:normalSteps===0?n:Math.max(1,n-normalCount);
   function group(count,steps,practice){
     count=Math.min(count,steps);
-    return Array.from({length:count},(_,i)=>({practice,steps:Math.floor(steps/count)+(i<steps%count?1:0),env:practice?game.trainingStart(1,Math.random,config.stage):game.create()}));
+    return Array.from({length:count},(_,i)=>({practice,steps:Math.floor(steps/count)+(i<steps%count?1:0),env:practice?startPractice(config.stage,sampling):game.create()}));
   }
   return [...group(normalCount,normalSteps,false),...group(practiceCount,practiceSteps,true)];
 }
-export async function collectParallelRollout(net,pool,weights,config,gpu=null,gpuInference=false){
+export async function collectParallelRollout(net,pool,weights,config,gpu=null,gpuInference=false,sampling=null){
   const lanes=pool.map(l=>({...l,traj:[],phi:0,rotationAware:l.practice&&game.newStage(config.stage)}));
   const potential=(lane,e)=>config.guidance*(game.landingPotential(e,weights)+(lane.practice&&config.stage!=='mixed'?(lane.rotationAware?12:4)*game.practicePotential(e):0));
   for(const lane of lanes)lane.phi=config.guidance?potential(lane,lane.env):0;
@@ -90,7 +90,7 @@ export async function collectParallelRollout(net,pool,weights,config,gpu=null,gp
     stats.reward+=t.reward;stats.shapedReward+=r;
     if(lane.practice){stats.practiceReward+=t.reward;stats.practiceLines+=t.env.lines-e.lines;stats.practiceSteps++;stats.practiceTrials+=+done;if(done&&t.env.lines>0)stats.practiceSuccesses++}
     else{stats.normalReward+=t.reward;stats.normalLines+=t.env.lines-e.lines;stats.normalSteps++;stats.episodes+=+done}
-    lane.traj.push({x,...act,r,done});lane.env=done?(lane.practice?game.trainingStart(1,Math.random,config.stage):game.create()):t.env;
+    lane.traj.push({x,...act,r,done});lane.env=done?(lane.practice?startPractice(config.stage,sampling):game.create()):t.env;
     lane.phi=done?(config.guidance?potential(lane,lane.env):0):next;
   }
   const maxSteps=Math.max(...lanes.map(l=>l.steps));
@@ -107,12 +107,76 @@ export async function collectParallelRollout(net,pool,weights,config,gpu=null,gp
   lanes.forEach((l,i)=>gae(l.traj,GAMMA,LAMBDA,finalPred[i].v));
   return {batch:lanes.flatMap(l=>l.traj),pool:lanes.map(({practice,steps,env})=>({practice,steps,env})),stats};
 }
-export async function trainBatchUpdate(net,pool,weights,config,compute,lr,demonstrations=null,gpu=null){
+export async function trainBatchUpdate(net,pool,weights,config,compute,lr,demonstrations=null,gpu=null,sampling=null){
   const t0=performance.now();
-  const r=await collectParallelRollout(net,pool,weights,config,gpu,compute.gpuInference&&compute.backend==='webgpu');
+  const r=await collectParallelRollout(net,pool,weights,config,gpu,compute.gpuInference&&compute.backend==='webgpu',sampling);
   const t1=performance.now(),heightGain=game.newStage(config.stage)&&config.practice>0?8:1;
   const args=[r.batch,4,lr,config.entropy,compute.minibatch,demonstrations,config.demoAssist??0,heightGain];
   const metrics=compute.backend==='webgpu'?await gpu.update(net,...args):net.update(...args);
   const stats={...r.stats,...metrics};if(Object.values(stats).some(v=>!Number.isFinite(v)))throw Error('PPO produced non-finite metrics.');
   return {pool:r.pool,stats,rolloutMs:t1-t0,optimizerMs:performance.now()-t1};
+}
+
+// Adaptive training distribution: retain at least 40% uniform rehearsal
+// overall, allocate the rest to weaker pieces. Fixed evaluation is unchanged.
+export function pieceSampling(stage,evaluation,enabled=true){
+  const group=game.STAGES[stage].pieces,probs=Array(7).fill(0);
+  if(!enabled||!game.newStage(stage)||!evaluation?.byPiece){for(const type of group)probs[type]=1/group.length;return probs}
+  const deficits=group.map(i=>{const row=evaluation.byPiece[i];return row?.trials?(1-row.cleared/row.trials)**2:1});
+  const sum=deficits.reduce((a,v)=>a+v,0);
+  group.forEach((type,i)=>probs[type]=.4/group.length+.6*(sum?deficits[i]/sum:1/group.length));
+  return probs;
+}
+export function sampledPiece(probs,rng=Math.random){
+  if(!probs)return null;
+  let r=rng(),last=null;for(let i=0;i<probs.length;i++)if(probs[i]>0){last=i;r-=probs[i];if(r<=0)return i}return last;
+}
+function startPractice(stage,sampling){return game.trainingStart(1,Math.random,stage,game.newStage(stage)?sampledPiece(sampling):null)}
+export function evaluationScore(result,stage){
+  if(!result?.trials)return -Infinity;
+  const rows=game.STAGES[stage].pieces.map(i=>result.byPiece?.[i]);
+  // Worst piece is the primary criterion; aggregate is the tie-break.
+  const worst=rows.every(r=>r?.trials)?Math.min(...rows.map(r=>r.cleared/r.trials)):result.cleared/result.trials;
+  return worst*1000+result.cleared/result.trials;
+}
+export function weightedDemoBank(bank,probs,count=12000){
+  if(!probs)return bank;
+  const rows=Array.from({length:7},()=>[]);for(const d of bank)rows[d.type]?.push(d);
+  const rng=game.seeded(79321),result=[];
+  for(let i=0;i<count;i++){const group=rows[sampledPiece(probs,rng)]??[];if(group.length)result.push(group[Math.floor(rng()*group.length)])}
+  return result.length?result:bank;
+}
+// Optional CPU-only correction pass. The teacher is not used at inference;
+// it supplies any shortest legal motion, not an arbitrary one-hot tie break.
+export function repairEpoch(net,bank,probs,count=18000,lr=.0005){
+  const data=weightedDemoBank(bank,probs,count),order=Array.from({length:data.length},(_,i)=>i);
+  for(let i=order.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+  let loss=0;for(let off=0;off<order.length;off+=128){
+    const end=Math.min(order.length,off+128),grad=net.zeroGrad();
+    for(let k=off;k<end;k++){
+      const d=data[order[k]],z=net.forward(d.x),allowed=d.allowed?.length?d.allowed:[d.a];
+      const mass=Math.max(1e-12,allowed.reduce((s,a)=>s+z.p[a],0));
+      const delta=z.p.map((p,j)=>p-(allowed.includes(j)?p/mass:0));delta.push(0);net.accumulate(z,delta,grad);loss-=Math.log(mass)
+    }
+    net.adam(grad,end-off,lr,8)
+  }
+  return loss/data.length;
+}
+export function makeRepairBank(net,stage,weights,gravity,randomCount=18000,episodes=600,rng=Math.random){
+  const data=[],group=game.STAGES[stage].pieces;
+  if(!game.newStage(stage))throw Error('Select Stage 3A–3D for targeted correction.');
+  for(let k=0;k<randomCount;k++){
+    const type=group[k%group.length];let d;for(let q=0;q<40&&!d;q++)d=game.sampleDemonstration(stage,rng,type);
+    if(d)data.push(d)
+  }
+  for(let ep=0;ep<episodes;ep++){
+    const type=group[ep%group.length];let e=game.trainingStart(1,rng,stage,type);
+    for(let j=0;j<300;j++){
+      const allowed=game.demonstrationActions(e);if(!allowed.length)break;
+      data.push({x:game.obs(e),a:allowed[0],allowed,type});
+      const t=game.step(e,ep%2?net.greedy(game.obs(e)):allowed[0],weights,gravity);
+      e=t.env;if(t.locked||t.done)break
+    }
+  }
+  return data;
 }

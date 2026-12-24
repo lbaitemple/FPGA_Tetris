@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V11</title><style>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V12</title><style>
 body{margin:0;background:#101827;color:#e5edf9;font:15px system-ui}header{background:#19263a;padding:18px 25px}h1{margin:0;font-size:24px}main{max-width:1150px;margin:auto;padding:20px}button,input,select{padding:9px;margin:4px;background:#263950;color:white;border:1px solid #50647d;border-radius:5px}button{cursor:pointer}button:hover{background:#37536f}.tabs button.active{background:#087e9b}.panel{background:#1a283b;padding:17px;border-radius:10px;margin:12px 0}canvas{background:#091321;border:1px solid #50647d;max-width:100%}.row{display:flex;gap:16px;flex-wrap:wrap}.col{flex:1;min-width:310px}.small{font-size:12px;color:#adc0d4}pre{white-space:pre-wrap}label{display:inline-block;margin:4px}#chart{height:160px}.layout{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(260px,1fr);gap:18px}.panel{background:#131e2a;border:1px solid #293b4c}button{background:#203347}#train,#apply,#playpolicy,#save{background:#62dfc3;color:#102b2b;font-weight:bold}label{display:block}input:not([type=file]){box-sizing:border-box;width:95%}h3{margin-top:0}canvas{width:100%;height:auto}#notice{overflow-wrap:anywhere}@media(max-width:750px){.layout{grid-template-columns:1fr}}
 
 /* Pong-inspired game and UART panel */
@@ -84,7 +84,7 @@ button:disabled{opacity:.46;cursor:not-allowed}
 #target-progress{font-weight:650;color:#e9b96b;margin:10px 0 3px}#target-progress[data-result=success]{color:#70f2c8}
 .target-key{color:#e9b96b}
 
-</style></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V11</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V11… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
+</style></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V12</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V12… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
 <div class="layout play-layout">
   <div>
     <div class="panel game-panel">
@@ -156,7 +156,7 @@ button:disabled{opacity:.46;cursor:not-allowed}
   </div>
   <div class="settings-grid">
     <section class="panel settings-panel"><h3>PPO Training Controls</h3>
-      <div class="form-grid training-fields"><label>Fixed updates<input id="updates" type="number" value="50" min="1" max="10000"></label><label>Learning rate<input id="lr" type="number" value="0.0007" step="0.0001" min="0.00001" max="0.01"></label><label>Gravity (ms per row)<input id="gravity" type="number" value="500" min="100" max="2000" step="100"></label><label>Entropy coefficient<input id="entropy" type="number" value="0.02" min="0" max="0.2" step="0.005"></label><label>Placement guidance<input id="guidance" type="number" value="1" min="0" max="5" step="0.25"></label><label>Practice placement actions<select id="practice"><option value="0" selected>0% · Normal games</option><option value="25">25% practice</option><option value="50">50% practice</option><option value="75">75% practice</option><option value="100">100% practice</option></select></label><label>Demonstration loss weight<input id="demo-assist" type="number" value="0" min="0" max="10" step=".5"></label><label>One-line curriculum stage<select id="practice-stage"><option value="center">1 · Square, center gap</option><option value="square">2 · Square, random gap</option><option value="io">3A · O + I</option><option value="iot">3B · O + I + T</option><option value="iotjl">3C · O + I + T + J + L</option><option value="all" selected>3D · All seven shapes</option><option value="mixed">Legacy 3 · V8 all shapes</option></select></label></div><p class="small">Stage 1 and 2 start the square close to the bottom, with a two-cell opening. Each attempt ends on the first placement.</p><div class="button-row"><button id="easy-setup">Set up Stage 1</button><button id="setup-3a">Set up Stage 3A (guided)</button><button id="warm-start">Optional demonstration warm-start</button></div><p id="warm-status" class="setting-status" role="status"></p><p class="small">Optional supervised demonstrations teach legal movement and rotation before PPO; this is not a PPO update. Demonstration loss &gt; 0 adds a supervised auxiliary loss during PPO. Set it to 0 for pure PPO. Both use the same actor inputs and hardware export.</p><div class="target-panel"><h3>Compute backend &amp; parallel environments</h3><div class="form-grid">
+      <div class="form-grid training-fields"><label>Fixed updates<input id="updates" type="number" value="50" min="1" max="10000"></label><label>Learning rate<input id="lr" type="number" value="0.0007" step="0.0001" min="0.00001" max="0.01"></label><label>Gravity (ms per row)<input id="gravity" type="number" value="500" min="100" max="2000" step="100"></label><label>Entropy coefficient<input id="entropy" type="number" value="0.02" min="0" max="0.2" step="0.005"></label><label>Placement guidance<input id="guidance" type="number" value="1" min="0" max="5" step="0.25"></label><label>Practice placement actions<select id="practice"><option value="0" selected>0% · Normal games</option><option value="25">25% practice</option><option value="50">50% practice</option><option value="75">75% practice</option><option value="100">100% practice</option></select></label><label>Demonstration loss weight<input id="demo-assist" type="number" value="0" min="0" max="10" step=".5"></label><label>One-line curriculum stage<select id="practice-stage"><option value="center">1 · Square, center gap</option><option value="square">2 · Square, random gap</option><option value="io">3A · O + I</option><option value="iot">3B · O + I + T</option><option value="iotjl">3C · O + I + T + J + L</option><option value="all" selected>3D · All seven shapes</option><option value="mixed">Legacy 3 · V8 all shapes</option></select></label></div><p class="small">Stage 1 and 2 start the square close to the bottom, with a two-cell opening. Each attempt ends on the first placement.</p><div class="button-row"><button id="easy-setup">Set up Stage 1</button><button id="setup-3a">Set up Stage 3A (guided)</button><button id="warm-start">Optional demonstration warm-start</button></div><button id="adaptive-repair">Adaptive targeted correction</button><p id="warm-status" class="setting-status" role="status"></p><p class="small">Optional supervised demonstrations teach legal movement and rotation before PPO; this is not a PPO update. Demonstration loss &gt; 0 adds a supervised auxiliary loss during PPO. Set it to 0 for pure PPO. Both use the same actor inputs and hardware export.</p><div class="target-panel"><h3>Compute backend &amp; parallel environments</h3><div class="form-grid">
       <label>Backend<select id="compute-backend"><option value="cpu">CPU (JavaScript)</option><option value="webgpu">WebGPU (GPU PPO optimizer)</option></select></label>
       <label>Parallel environments<select id="parallel-envs"><option value="1">1</option><option value="8">8</option><option value="16">16</option><option value="32">32</option><option value="64">64</option></select></label>
       <label>Rollout actions per update<input id="rollout-size" type="number" min="64" max="8192" step="1" value="500"></label>
@@ -172,14 +172,15 @@ button:disabled{opacity:.46;cursor:not-allowed}
       </div><p id="target-progress" role="status"></p><p id="mastery-status" class="small"></p>
       <p class="small">Target mode checks the greedy actor on 100 fixed practice trials before training, every 25 PPO updates, and at run end. Set each-piece minimum to 0 to use overall success only. Edit target fields during training; changes apply on blur and restart the confirmation count, not weights or history.</p>
       <label class="advance-control"><input type="checkbox" id="auto-advance"> Auto-select next stage when target is met (stop and prepare)</label><p class="small">Off by default. At the target, training stops and saves a separate browser checkpoint; auto-select prepares the next stage without starting it.</p></div>
+      <div class="target-panel"><h3>Adaptive curriculum &amp; plateau protection</h3><label class="advance-control"><input type="checkbox" id="adaptive-sampling" checked> Increase practice for weaker pieces (Stage 3A–3D)</label><p class="small" id="sampling-status">Uniform practice sampling</p><label>Stop target run after evaluations without improvement (0 = disabled)<input id="plateau-patience" type="number" min="0" max="1000" value="20"></label><p id="plateau-status" class="small"></p><p class="small">40% uniform rehearsal, 60% allocated by squared failure rates. Greedy evaluation stays balanced. Best actor selection prioritizes the weakest piece, then overall success. Changing the training mix can change reward; compare balanced greedy results. Plateau stop saves a separate checkpoint and does not advance the stage.</p></div>
       <p class="small">PPO uses the configured rollout actions per update, Adam minibatches, and GAE. New Stage 3A–3D training amplifies updates to the weights connected to column heights (same input values and exported weights). Guidance considers horizontal distance and the fewest rotations to any valid line-clearing placement; 0 disables all guidance. Practice exercises start near a nearly complete bottom row; normal gameplay is unchanged. Changing training conditions starts a new comparison curve.</p>
       <div class="button-row"><button id="train">Start PPO training</button><button id="stop">Pause</button></div><p id="applied-stage" class="small"></p><p id="progress">0 PPO updates · 0 simulated training actions</p><p id="training-notice" class="setting-status" aria-live="polite"></p>
     </section>
     <section class="panel settings-panel"><h3>Checkpoints &amp; Actor Export</h3>
-      <div class="button-row"><button id="save">Save checkpoint</button><button id="local">Save in browser</button><button id="restore">Restore browser checkpoint</button><button id="restore-target">Restore target checkpoint</button></div>
+      <div class="button-row"><button id="save">Save checkpoint</button><button id="local">Save in browser</button><button id="restore">Restore browser checkpoint</button><button id="restore-target">Restore target checkpoint</button><button id="restore-plateau">Restore plateau checkpoint</button></div>
       <label for="load">Load checkpoint<input id="load" type="file" accept=".json"></label>
       <div class="button-row"><button id="export">Export float actor</button><button id="qexport">Export Q8.8 actor</button></div>
-      <p id="checkpoint-notice" class="setting-status" aria-live="polite"></p><p class="small">Save the actor/critic, applied rewards, architecture, and training history for continued training.</p>
+      <p id="quant-status" class="small"></p><button id="qtest">Evaluate float vs Q8.8 on 1,000 fresh trials</button><p id="qresult" class="small"></p><p class="small">Software fixed-point reference: rounded Q8.8 inputs, integer MAC, arithmetic shift by 8, ReLU and signed 16-bit saturation. Verify your FPGA RTL matches; this is not a hardware test.</p><p id="checkpoint-notice" class="setting-status" aria-live="polite"></p><p class="small">Save the actor/critic, applied rewards, architecture, and training history for continued training.</p>
     </section>
   </div>
   <section class="panel"><h3>Training throughput</h3><div class="monitor-metrics perf-grid">
@@ -205,7 +206,7 @@ button:disabled{opacity:.46;cursor:not-allowed}
       <section class="diagnostic-panel"><h3>Policy entropy</h3><p class="small">0 = deterministic; 1.609 = uniform over five actions.</p><canvas id="entropy-chart" width="700" height="250" aria-label="Policy entropy history"></canvas></section>
     </div>
     <p class="small">Diagnostic curves are recorded from V8 onward. Earlier checkpoints preserve the original game reward history; unavailable metrics are not invented.</p>
-    <p class="small">Raw rewards include the selected practice mix, not the additional PPO placement-guidance signal. A higher curve is better for the same reward and training settings; a flat curve can mean the actor has not improved.</p>
+    <p class="small">Raw rewards include the selected practice mix, not the additional PPO placement-guidance signal. Adaptive sampling changes the mix over time; use balanced greedy success for comparison. A flat curve can mean the actor has not improved.</p>
   </section>
   <div class="settings-grid preview-grid">
     <section class="panel"><h3>Learned policy preview</h3><label for="preview-mode">Preview environment</label><select id="preview-mode"><option value="auto" selected>Follow training settings</option><option value="practice">Selected curriculum stage</option><option value="normal">Normal gameplay</option></select><p id="preview-context" class="small"></p><canvas id="preview" width="640" height="480" aria-label="Current actor preview board"></canvas><p id="preview-result" role="status"></p><p id="previewstats" class="small"></p><p id="preview-record" class="small"></p><div class="button-row"><button id="newpreview">New attempt</button><button id="preview-toggle" class="primary">Play preview</button><button id="playpolicy">Play full game</button></div><p class="small">Practice stops at the first placement so you can inspect the result. Preview uses greedy actions, pauses during training, and never contributes to the training reward.</p></section>
@@ -333,14 +334,14 @@ function practicePotential(e){
   }
   return -Math.abs(e.p.x-e.targetX)/9;
 }
-function evaluatePractice(net,stage,w=defaults,gravity=3,trials=100){
+function evaluatePractice(net,stage,w=defaults,gravity=3,trials=100,seedOffset=0){
   let cleared=0,ticks=0,reward=0;const byPiece=PIECE_NAMES.map(()=>({cleared:0,trials:0}));
   const group=STAGES[stage].pieces;
   for(let i=0;i<trials;i++){
     // New stages use stratified fixed seeds so each eligible type is tested.
     // Preserve the legacy stage 1/2/mixed trials exactly.
     const type=newStage(stage)?group[i%group.length]:null;
-    let e=trainingStart(1,seeded(91827+i*283),stage,type);
+    let e=trainingStart(1,seeded(91827+i*283+seedOffset),stage,type);
     const row=byPiece[e.p.type];row.trials++;
     for(let j=0;j<300;j++){
       const t=step(e,net.greedy(obs(e)),w,gravity);e=t.env;ticks++;reward+=t.reward;
@@ -360,28 +361,35 @@ function mastery(result,stage,overall=95,perPiece=90){
 // A legal one-line teacher used ONLY for optional imitation warm-start.
 // It searches horizontal / orientation configurations above the stack.
 // Training examples are labelled with a valid first move on a shortest path.
-function demonstrationAction(e){
-  if(!e.clearTargets?.length)return null;
+function demonstrationActions(e){
+  if(!e.clearTargets?.length)return [];
   const key=(x,r)=>x+10*r;
   const targets=new Set(e.clearTargets.map(t=>key(t.x,t.rot)));
-  const source=key(e.p.x,e.p.rot);
-  if(targets.has(source))return STAY;
-  const visited=new Set([source]),queue=[{p:e.p,first:null}];
-  for(let i=0;i<queue.length;i++){
-    const node=queue[i];
-    for(let a=0;a<4;a++){
-      const p={...node.p};
-      if(a===0)p.x--;if(a===1)p.x++;
-      if(a>=2){p.m=rotate(p.m,a===3);p.rot=(p.rot+(a===3?1:3))%4}
-      if(!valid(e.board,p))continue;
-      const k=key(p.x,p.rot);if(visited.has(k))continue;
-      visited.add(k);const first=node.first??a;
-      if(targets.has(k))return first;
-      queue.push({p,first})
-    }
+  const source=key(e.p.x,e.p.rot);if(targets.has(source))return [STAY];
+  function moved(p,a){
+    const q={...p};if(a===0)q.x--;if(a===1)q.x++;
+    if(a>=2){q.m=rotate(q.m,a===3);q.rot=(q.rot+(a===3?1:3))%4}
+    return valid(e.board,q)?q:null;
   }
-  return null;
+  // Run shortest-path BFS from each legal first move (at the current row).
+  // More than one action can lead along an equally short clearing route.
+  let min=Infinity,result=[];
+  for(let first=0;first<4;first++){
+    const p=moved(e.p,first);if(!p)continue;
+    const seen=new Set([source,key(p.x,p.rot)]),queue=[{p,dist:1}];let found=Infinity;
+    for(let i=0;i<queue.length;i++){
+      const node=queue[i];if(node.dist>min)break;
+      if(targets.has(key(node.p.x,node.p.rot))){found=node.dist;break}
+      for(let a=0;a<4;a++){
+        const q=moved(node.p,a);if(!q)continue;const k=key(q.x,q.rot);
+        if(seen.has(k))continue;seen.add(k);queue.push({p:q,dist:node.dist+1})
+      }
+    }
+    if(found<min){min=found;result=[first]}else if(found===min&&Number.isFinite(found))result.push(first)
+  }
+  return result;
 }
+function demonstrationAction(e){return demonstrationActions(e)[0]??null}
 function sampleDemonstration(stage,rng=Math.random,type=null){
   const e=trainingStart(1,rng,stage,type);
   // Include all legal orientations and positions, including states not visited
@@ -389,10 +397,10 @@ function sampleDemonstration(stage,rng=Math.random,type=null){
   const rot=Math.floor(rng()*4),m=oriented(e.p.type,rot);
   const p={type:e.p.type,m,rot,x:Math.floor(rng()*(11-m[0].length)),y:13+Math.floor(rng()*(21-m.length-13))};
   if(!valid(e.board,p))return null;
-  e.p=p;const a=demonstrationAction(e);return a===null?null:{x:obs(e),a,type:e.p.type};
+  e.p=p;const allowed=demonstrationActions(e);return allowed.length?{x:obs(e),a:allowed[0],allowed,type:e.p.type}:null;
 }
 
-return {OBS,ACTIONS,STAY,TICK,TRAIN_STEPS,keys,defaults,OBS_NAMES,OBS_MAX,rawObs,uartObs,obs,create,step,draw,stats,landingPotential,seeded,evaluate,trainingStart,practicePotential,evaluatePractice,PIECE_NAMES,STAGES,STAGE_ORDER,newStage,mastery,demonstrationAction,sampleDemonstration};
+return {OBS,ACTIONS,STAY,TICK,TRAIN_STEPS,keys,defaults,OBS_NAMES,OBS_MAX,rawObs,uartObs,obs,create,step,draw,stats,landingPotential,seeded,evaluate,trainingStart,practicePotential,evaluatePractice,PIECE_NAMES,STAGES,STAGE_ORDER,newStage,mastery,demonstrationAction,demonstrationActions,sampleDemonstration};
 })();
 const ppo=(()=>{
 class Net {
@@ -465,7 +473,38 @@ class Net {
 function gae(traj,gamma=.99,lambda=.95,bootstrap=0){let ga=0,next=bootstrap;for(let i=traj.length-1;i>=0;i--){let t=traj[i],nonterminal=t.done?0:1,delta=t.r+gamma*next*nonterminal-t.v;ga=delta+gamma*lambda*nonterminal*ga;t.adv=ga;t.ret=ga+t.v;next=t.v}return traj}
 function exportQ(net){let p=net.toJSON();return {format:'signed Q8.8',architecture:[...p.architecture.slice(0,-1),net.a],weights:p.weights.map((w,i)=>(i===p.weights.length-1?w.slice(0,net.a*p.architecture.at(-2)):w).map(v=>Math.max(-32768,Math.min(32767,Math.round(v*256))))),biases:p.biases.map((w,i)=>(i===p.biases.length-1?w.slice(0,net.a):w).map(v=>Math.max(-32768,Math.min(32767,Math.round(v*256))))),note:'Input features must be reproduced identically on FPGA. RTL implementation is not included.'}}
 
-return {Net,gae,exportQ};
+// Same signed Q8.8 arithmetic originally documented for FPGA export. This
+// is a browser-side reference simulation, not a measurement of FPGA RTL.
+function quantizedActor(net){
+  const q=exportQ(net);
+  return {greedy(x){
+    let a=x.map(v=>Math.round(v*256));
+    for(let l=0;l<q.weights.length;l++){
+      const ni=a.length,no=q.architecture[l+1],b=[];
+      for(let j=0;j<no;j++){
+        let sum=q.biases[l][j]*256;
+        for(let i=0;i<ni;i++)sum+=q.weights[l][j*ni+i]*a[i];
+        let v=Math.floor(sum/256);if(l<q.weights.length-1)v=Math.max(0,v);
+        b.push(Math.max(-32768,Math.min(32767,v)))
+      }
+      a=b;
+    }
+    return a.indexOf(Math.max(...a))
+  }};
+}
+function actorQuantizationInfo(net){
+  const p=net.toJSON(),w=p.weights.flatMap((a,i)=>i===p.weights.length-1?a.slice(0,net.a*net.layers.at(-2)):a),b=p.biases.flatMap((a,i)=>i===p.biases.length-1?a.slice(0,net.a):a);
+  const all=[...w,...b];return {clipped:all.filter(v=>v<-128||v>32767/256).length,maxAbs:Math.max(...all.map(Math.abs)),parameters:all.length}
+}
+// Positive temperature rescale of the actor head, leaving greedy argmax
+// unchanged in float arithmetic and leaving the critic unchanged.
+function temperActor(net,maxOutputWeight=24){
+  const l=net.W.length-1,n=net.a*net.layers.at(-2);
+  const factor=Math.min(1,maxOutputWeight/Math.max(1e-12,...net.W[l].slice(0,n).map(Math.abs),...net.B[l].slice(0,net.a).map(Math.abs)));
+  if(factor<1){for(let i=0;i<n;i++)net.W[l][i]*=factor;for(let i=0;i<net.a;i++)net.B[l][i]*=factor;net.resetOptimizer()}return factor;
+}
+
+return {Net,gae,exportQ,quantizedActor,actorQuantizationInfo,temperActor};
 })();
 const uart=(()=>{
 // Browser-side UART transport. Deliberately matches the Pong lab's ASCII framing.
@@ -636,18 +675,18 @@ const DEFAULT_COMPUTE={backend:'cpu',parallel:1,rollout:ROLLOUT,minibatch:64,gpu
 function validCompute(c){
   return c&&['cpu','webgpu'].includes(c.backend)&&[1,8,16,32,64].includes(c.parallel)&&Number.isInteger(c.rollout)&&c.rollout>=64&&c.rollout<=8192&&[32,64,128,256].includes(c.minibatch)&&typeof c.gpuInference==='boolean';
 }
-function newRolloutPool(config,compute=DEFAULT_COMPUTE){
+function newRolloutPool(config,compute=DEFAULT_COMPUTE,sampling=null){
   const practiceSteps=Math.round(compute.rollout*config.practice/100),normalSteps=compute.rollout-practiceSteps;
   const n=compute.parallel;
   const normalCount=normalSteps===0?0:practiceSteps===0?n:Math.max(1,Math.round(n*normalSteps/compute.rollout));
   const practiceCount=practiceSteps===0?0:normalSteps===0?n:Math.max(1,n-normalCount);
   function group(count,steps,practice){
     count=Math.min(count,steps);
-    return Array.from({length:count},(_,i)=>({practice,steps:Math.floor(steps/count)+(i<steps%count?1:0),env:practice?game.trainingStart(1,Math.random,config.stage):game.create()}));
+    return Array.from({length:count},(_,i)=>({practice,steps:Math.floor(steps/count)+(i<steps%count?1:0),env:practice?startPractice(config.stage,sampling):game.create()}));
   }
   return [...group(normalCount,normalSteps,false),...group(practiceCount,practiceSteps,true)];
 }
-async function collectParallelRollout(net,pool,weights,config,gpu=null,gpuInference=false){
+async function collectParallelRollout(net,pool,weights,config,gpu=null,gpuInference=false,sampling=null){
   const lanes=pool.map(l=>({...l,traj:[],phi:0,rotationAware:l.practice&&game.newStage(config.stage)}));
   const potential=(lane,e)=>config.guidance*(game.landingPotential(e,weights)+(lane.practice&&config.stage!=='mixed'?(lane.rotationAware?12:4)*game.practicePotential(e):0));
   for(const lane of lanes)lane.phi=config.guidance?potential(lane,lane.env):0;
@@ -661,7 +700,7 @@ async function collectParallelRollout(net,pool,weights,config,gpu=null,gpuInfere
     stats.reward+=t.reward;stats.shapedReward+=r;
     if(lane.practice){stats.practiceReward+=t.reward;stats.practiceLines+=t.env.lines-e.lines;stats.practiceSteps++;stats.practiceTrials+=+done;if(done&&t.env.lines>0)stats.practiceSuccesses++}
     else{stats.normalReward+=t.reward;stats.normalLines+=t.env.lines-e.lines;stats.normalSteps++;stats.episodes+=+done}
-    lane.traj.push({x,...act,r,done});lane.env=done?(lane.practice?game.trainingStart(1,Math.random,config.stage):game.create()):t.env;
+    lane.traj.push({x,...act,r,done});lane.env=done?(lane.practice?startPractice(config.stage,sampling):game.create()):t.env;
     lane.phi=done?(config.guidance?potential(lane,lane.env):0):next;
   }
   const maxSteps=Math.max(...lanes.map(l=>l.steps));
@@ -678,9 +717,9 @@ async function collectParallelRollout(net,pool,weights,config,gpu=null,gpuInfere
   lanes.forEach((l,i)=>gae(l.traj,GAMMA,LAMBDA,finalPred[i].v));
   return {batch:lanes.flatMap(l=>l.traj),pool:lanes.map(({practice,steps,env})=>({practice,steps,env})),stats};
 }
-async function trainBatchUpdate(net,pool,weights,config,compute,lr,demonstrations=null,gpu=null){
+async function trainBatchUpdate(net,pool,weights,config,compute,lr,demonstrations=null,gpu=null,sampling=null){
   const t0=performance.now();
-  const r=await collectParallelRollout(net,pool,weights,config,gpu,compute.gpuInference&&compute.backend==='webgpu');
+  const r=await collectParallelRollout(net,pool,weights,config,gpu,compute.gpuInference&&compute.backend==='webgpu',sampling);
   const t1=performance.now(),heightGain=game.newStage(config.stage)&&config.practice>0?8:1;
   const args=[r.batch,4,lr,config.entropy,compute.minibatch,demonstrations,config.demoAssist??0,heightGain];
   const metrics=compute.backend==='webgpu'?await gpu.update(net,...args):net.update(...args);
@@ -688,7 +727,71 @@ async function trainBatchUpdate(net,pool,weights,config,compute,lr,demonstration
   return {pool:r.pool,stats,rolloutMs:t1-t0,optimizerMs:performance.now()-t1};
 }
 
-return {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch,DEFAULT_COMPUTE,validCompute,newRolloutPool,collectParallelRollout,trainBatchUpdate};
+// Adaptive training distribution: retain at least 40% uniform rehearsal
+// overall, allocate the rest to weaker pieces. Fixed evaluation is unchanged.
+function pieceSampling(stage,evaluation,enabled=true){
+  const group=game.STAGES[stage].pieces,probs=Array(7).fill(0);
+  if(!enabled||!game.newStage(stage)||!evaluation?.byPiece){for(const type of group)probs[type]=1/group.length;return probs}
+  const deficits=group.map(i=>{const row=evaluation.byPiece[i];return row?.trials?(1-row.cleared/row.trials)**2:1});
+  const sum=deficits.reduce((a,v)=>a+v,0);
+  group.forEach((type,i)=>probs[type]=.4/group.length+.6*(sum?deficits[i]/sum:1/group.length));
+  return probs;
+}
+function sampledPiece(probs,rng=Math.random){
+  if(!probs)return null;
+  let r=rng(),last=null;for(let i=0;i<probs.length;i++)if(probs[i]>0){last=i;r-=probs[i];if(r<=0)return i}return last;
+}
+function startPractice(stage,sampling){return game.trainingStart(1,Math.random,stage,game.newStage(stage)?sampledPiece(sampling):null)}
+function evaluationScore(result,stage){
+  if(!result?.trials)return -Infinity;
+  const rows=game.STAGES[stage].pieces.map(i=>result.byPiece?.[i]);
+  // Worst piece is the primary criterion; aggregate is the tie-break.
+  const worst=rows.every(r=>r?.trials)?Math.min(...rows.map(r=>r.cleared/r.trials)):result.cleared/result.trials;
+  return worst*1000+result.cleared/result.trials;
+}
+function weightedDemoBank(bank,probs,count=12000){
+  if(!probs)return bank;
+  const rows=Array.from({length:7},()=>[]);for(const d of bank)rows[d.type]?.push(d);
+  const rng=game.seeded(79321),result=[];
+  for(let i=0;i<count;i++){const group=rows[sampledPiece(probs,rng)]??[];if(group.length)result.push(group[Math.floor(rng()*group.length)])}
+  return result.length?result:bank;
+}
+// Optional CPU-only correction pass. The teacher is not used at inference;
+// it supplies any shortest legal motion, not an arbitrary one-hot tie break.
+function repairEpoch(net,bank,probs,count=18000,lr=.0005){
+  const data=weightedDemoBank(bank,probs,count),order=Array.from({length:data.length},(_,i)=>i);
+  for(let i=order.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+  let loss=0;for(let off=0;off<order.length;off+=128){
+    const end=Math.min(order.length,off+128),grad=net.zeroGrad();
+    for(let k=off;k<end;k++){
+      const d=data[order[k]],z=net.forward(d.x),allowed=d.allowed?.length?d.allowed:[d.a];
+      const mass=Math.max(1e-12,allowed.reduce((s,a)=>s+z.p[a],0));
+      const delta=z.p.map((p,j)=>p-(allowed.includes(j)?p/mass:0));delta.push(0);net.accumulate(z,delta,grad);loss-=Math.log(mass)
+    }
+    net.adam(grad,end-off,lr,8)
+  }
+  return loss/data.length;
+}
+function makeRepairBank(net,stage,weights,gravity,randomCount=18000,episodes=600,rng=Math.random){
+  const data=[],group=game.STAGES[stage].pieces;
+  if(!game.newStage(stage))throw Error('Select Stage 3A–3D for targeted correction.');
+  for(let k=0;k<randomCount;k++){
+    const type=group[k%group.length];let d;for(let q=0;q<40&&!d;q++)d=game.sampleDemonstration(stage,rng,type);
+    if(d)data.push(d)
+  }
+  for(let ep=0;ep<episodes;ep++){
+    const type=group[ep%group.length];let e=game.trainingStart(1,rng,stage,type);
+    for(let j=0;j<300;j++){
+      const allowed=game.demonstrationActions(e);if(!allowed.length)break;
+      data.push({x:game.obs(e),a:allowed[0],allowed,type});
+      const t=game.step(e,ep%2?net.greedy(game.obs(e)):allowed[0],weights,gravity);
+      e=t.env;if(t.locked||t.done)break
+    }
+  }
+  return data;
+}
+
+return {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch,DEFAULT_COMPUTE,validCompute,newRolloutPool,collectParallelRollout,trainBatchUpdate,pieceSampling,evaluationScore,weightedDemoBank,repairEpoch,makeRepairBank};
 })();
 const webgpu=(()=>{
 // Native WebGPU PPO kernels. No CDN / TF.js dependency. The game stays on CPU;
@@ -928,12 +1031,27 @@ class WebGPUPPO {
 
 return {networkLayout,packNetwork,unpackNetwork,makeWGSL,WebGPUPPO};
 })();
-const {Net,gae,exportQ}=ppo;
+const {Net,gae,exportQ,quantizedActor,actorQuantizationInfo,temperActor}=ppo;
 const {SerialController}=uart;
-const {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch,DEFAULT_COMPUTE,validCompute,newRolloutPool,trainBatchUpdate}=trainer;
+const {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch,DEFAULT_COMPUTE,validCompute,newRolloutPool,trainBatchUpdate,pieceSampling,evaluationScore,weightedDemoBank,repairEpoch,makeRepairBank}=trainer;
 const {WebGPUPPO}=webgpu;
 
-const $=id=>document.getElementById(id);let hidden=[16,16],net=new Net(33,hidden,5),env=game.create(),preview=game.create(),trainEnvs=null,running=false,training=false,history=[],diagnostics=[],updates=0,totalActions=0,weights={...game.defaults},pending=4;let config={gravity:5,entropy:.02,guidance:1,practice:0,stage:"all",demoAssist:0},latestStats=null,evalBaseline=null,evalLatest=null,practiceBaseline=null,practiceLatest=null,run=0,runGoal=0,runStart=0;const DEFAULT_TARGET={mode:"fixed",overall:90,perPiece:90,confirmations:2,cap:0};let targetPlan={...DEFAULT_TARGET},pauseRequested=false;let masteryStreak=0,lastMasteryUpdate=-1,preparedNext=null,warming=false,warmStop=false,demoBank=null,demoBankStage=null,lastWarmStart=null,bestPractice=null,bestNetwork=null;let compute={...DEFAULT_COMPUTE},gpuEngine=null,gpuTesting=false,perf=[],runActions=0,runClock=0,runElapsed=0;const MAX_HISTORY=10000;const notice=(s,section)=>{$('notice').textContent=s;if(section)$(''+section+'-notice').textContent=s};const gravity=()=>Math.max(1,Math.round(Number($('gravity').value)/100)||5);const draw=(id,e)=>game.draw($(id).getContext('2d'),e);// The observation display uses the exact same bytes consumed by the PPO actor.
+const $=id=>document.getElementById(id);let hidden=[16,16],net=new Net(33,hidden,5),env=game.create(),preview=game.create(),trainEnvs=null,running=false,training=false,history=[],diagnostics=[],updates=0,totalActions=0,weights={...game.defaults},pending=4;let config={gravity:5,entropy:.02,guidance:1,practice:0,stage:"all",demoAssist:0},latestStats=null,evalBaseline=null,evalLatest=null,practiceBaseline=null,practiceLatest=null,run=0,runGoal=0,runStart=0;const DEFAULT_TARGET={mode:"fixed",overall:90,perPiece:90,confirmations:2,cap:0};let targetPlan={...DEFAULT_TARGET},pauseRequested=false;let masteryStreak=0,lastMasteryUpdate=-1,preparedNext=null,warming=false,warmStop=false,demoBank=null,demoBankStage=null,lastWarmStart=null,bestPractice=null,bestNetwork=null;let compute={...DEFAULT_COMPUTE},gpuEngine=null,gpuTesting=false,perf=[],runActions=0,runClock=0,runElapsed=0;const MAX_HISTORY=10000;
+let adaptive={enabled:true,patience:20},sampling=null,weightedBank=null,plateauChecks=0,plateauLastUpdate=-1,plateauScore=-Infinity;
+function refreshSampling(){
+  sampling=config.practice>0&&game.newStage(config.stage)&&adaptive.enabled?pieceSampling(config.stage,practiceLatest):null;
+  weightedBank=null;
+}
+function resetPlateau(){plateauChecks=0;plateauLastUpdate=-1;plateauScore=-Infinity}
+function readAdaptive(){const patience=Number($('plateau-patience').value);if(!Number.isInteger(patience)||patience<0||patience>1000||$('plateau-patience').value==='')throw Error('Plateau patience must be 0–1000 evaluations.');return {enabled:!!$('adaptive-sampling').checked,patience}}
+function syncAdaptive(){$('adaptive-sampling').checked=adaptive.enabled;$('plateau-patience').value=String(adaptive.patience);$('adaptive-sampling').disabled=training||warming;$('plateau-patience').disabled=training||warming;$('adaptive-repair').disabled=training||warming||gpuTesting;$('qtest').disabled=training||warming||gpuTesting}
+function updatePlateau(){
+  if(!training||!practiceLatest||plateauLastUpdate===updates)return;
+  const score=evaluationScore(practiceLatest,config.stage);
+  if(score>plateauScore){plateauScore=score;plateauChecks=0}else plateauChecks++;
+  plateauLastUpdate=updates;
+}
+const notice=(s,section)=>{$('notice').textContent=s;if(section)$(''+section+'-notice').textContent=s};const gravity=()=>Math.max(1,Math.round(Number($('gravity').value)/100)||5);const draw=(id,e)=>game.draw($(id).getContext('2d'),e);// The observation display uses the exact same bytes consumed by the PPO actor.
 const observationRows=game.OBS_NAMES.map((name,i)=>{
   const row=document.createElement('tr');
   for(const value of [i+' · '+name,'—','—']){
@@ -1076,6 +1194,9 @@ function chart(){
   }
   $('piece-table').hidden=!group.length;
   $('piece-eval-note').textContent=group.length?(practiceLatest?.byPiece?'Greedy fixed-seed trials by piece. A dash means no measurement.':'Evaluate current actor to populate the per-piece breakdown.'):'Enable practice to evaluate individual pieces.';
+  $('sampling-status').textContent=sampling?game.STAGES[config.stage].pieces.map(i=>game.PIECE_NAMES[i]+' '+fmt(100*sampling[i],1)+'%').join(' · '):'Uniform practice sampling';
+  $('plateau-status').textContent=adaptive.patience?('Evaluations without improvement: '+plateauChecks+' / '+adaptive.patience):'Plateau stop disabled.';
+  const qi=actorQuantizationInfo(net);$('quant-status').textContent=qi.clipped+' of '+qi.parameters+' actor parameters outside signed Q8.8 · max |parameter| '+fmt(qi.maxAbs,2);
   $('best-practice').textContent=bestPractice?bestPractice.cleared+'/'+bestPractice.trials+' ('+fmt(100*bestPractice.cleared/bestPractice.trials,0)+'%) · update '+bestPractice.update:'—';
   $('restore-best').disabled=!bestNetwork||warming||training;
   const goal=targetPlan.overall,per=targetPlan.perPiece,needed=targetPlan.confirmations;
@@ -1132,8 +1253,8 @@ function prepareMasteredStage(){
   // do not reset this stage's charts or weights until Start is clicked.
   return true;
 }
-function evaluateNow(){evalLatest={...game.evaluate(net,weights,config.gravity),update:updates};if(!evalBaseline)evalBaseline={...evalLatest};if(config.practice>0){practiceLatest={...game.evaluatePractice(net,config.stage,weights,config.gravity),update:updates};if(diagnostics.length&&history.length===diagnostics.length){const d=diagnostics.at(-1);if(d)d.greedy=100*practiceLatest.cleared/practiceLatest.trials}if(!practiceBaseline)practiceBaseline={...practiceLatest};if(!bestPractice||practiceLatest.cleared/practiceLatest.trials>bestPractice.cleared/bestPractice.trials){bestPractice={...practiceLatest};bestNetwork=net.toJSON()}trackMastery()}chart()}
-function resetMetrics(){history=[];diagnostics=[];bestPractice=null;bestNetwork=null;masteryStreak=0;lastMasteryUpdate=-1;latestStats=null;evalBaseline=null;evalLatest=null;practiceBaseline=null;practiceLatest=null;chart()}
+function evaluateNow(){evalLatest={...game.evaluate(net,weights,config.gravity),update:updates};if(!evalBaseline)evalBaseline={...evalLatest};if(config.practice>0){practiceLatest={...game.evaluatePractice(net,config.stage,weights,config.gravity),update:updates};if(diagnostics.length&&history.length===diagnostics.length){const d=diagnostics.at(-1);if(d)d.greedy=100*practiceLatest.cleared/practiceLatest.trials}if(!practiceBaseline)practiceBaseline={...practiceLatest};if(!bestPractice||evaluationScore(practiceLatest,config.stage)>evaluationScore(bestPractice,config.stage)){bestPractice={...practiceLatest};bestNetwork=net.toJSON()}trackMastery();refreshSampling();updatePlateau()}chart()}
+function resetMetrics(){$('qresult').textContent='';history=[];diagnostics=[];bestPractice=null;bestNetwork=null;masteryStreak=0;lastMasteryUpdate=-1;latestStats=null;evalBaseline=null;evalLatest=null;practiceBaseline=null;practiceLatest=null;refreshSampling();resetPlateau();chart()}
 $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{
   if(b.dataset.tab!=='play')pauseGame(started?'Paused':'Ready');
   else if(training)pauseRequested=true;
@@ -1310,7 +1431,7 @@ function applyCompute(next){
 }
 $('test-webgpu').onclick=async()=>{
   if(!idle())return;
-  gpuTesting=true;lockCompute();$('train').disabled=true;
+  gpuTesting=true;lockCompute();syncAdaptive();$('train').disabled=true;
   $('gpu-status').textContent='Compiling WebGPU kernels and checking CPU/GPU parity…';
   let engine;
   try{
@@ -1326,23 +1447,23 @@ $('test-webgpu').onclick=async()=>{
     if(inferDiff>.005||diff>.002)throw Error('CPU/GPU parity error: inference '+inferDiff.toExponential(2)+', weight '+diff.toExponential(2));
     $('gpu-status').textContent='WebGPU test passed on '+engine.adapterName+' · inference error '+inferDiff.toExponential(2)+' · weight error '+diff.toExponential(2)+'. The trained actor was not changed.';
   }catch(e){$('gpu-status').textContent='WebGPU test failed: '+e.message+' Use CPU mode if needed.'}
-  finally{engine?.destroy();gpuTesting=false;lockCompute();$('train').disabled=false}
+  finally{engine?.destroy();gpuTesting=false;lockCompute();syncAdaptive();$('train').disabled=false}
 };
 $('train').onclick=async()=>{
   if(training||warming||gpuTesting)return;
   if(proposedHidden().join(',')!==hidden.join(','))return notice('Build the proposed network or restore the current architecture first.','training');
   if(Object.keys(game.defaults).some(k=>$('r_'+k).value===''||Number($('r_'+k).value)!==weights[k]))return notice('Apply the edited rewards before training.','training');
-  let next,t,c;try{next=readConfig();t=readTarget();c=readCompute()}catch(e){return notice(e.message,'training')}
+  let next,t,c,a;try{next=readConfig();t=readTarget();c=readCompute();a=readAdaptive()}catch(e){return notice(e.message,'training')}
   const lr=Number($('lr').value),fixed=Number($('updates').value);
   if(!(lr>0&&lr<=.01)||(t.mode==='fixed'&&(!Number.isInteger(fixed)||fixed<1||fixed>10000)))return notice('Invalid updates or learning rate','training');
   if(t.mode==='target'&&next.practice===0)return notice('Target mode requires a one-line practice stage (practice actions >0%). Select fixed updates for normal games.','training');
-  applyTarget(t);applyCompute(c);
+  adaptive=a;refreshSampling();resetPlateau();applyTarget(t);applyCompute(c);
   if(!sameConfig(next,config)){
     config=next;net.resetOptimizer();trainEnvs=newRolloutPool(config,compute);resetMetrics();
     notice('Training settings changed: started a new comparison curve; learned weights retained.','training');
   }
-  preparedNext=null;pauseRequested=false;training=true;previewRunning=false;renderPreview();$('train').disabled=true;run=0;runGoal=t.mode==='fixed'?fixed:(t.cap||Infinity);runStart=updates;runActions=0;runClock=0;syncTarget();lockCompute();
-  let reached=false;
+  preparedNext=null;pauseRequested=false;training=true;previewRunning=false;renderPreview();$('train').disabled=true;run=0;runGoal=t.mode==='fixed'?fixed:(t.cap||Infinity);runStart=updates;runActions=0;runClock=0;$('qresult').textContent='';syncTarget();lockCompute();syncAdaptive();
+  let reached=false,plateau=false;
   const checkGoal=()=>{
     const mastered=targetMet();
     if(mastered&&prepareMasteredStage()){reached=true;return true}
@@ -1352,7 +1473,7 @@ $('train').onclick=async()=>{
   try{
     // Always reevaluate a newly started target run before taking any steps.
     // A repeated check at the same update cannot add another confirmation.
-    if(!evalBaseline||targetPlan.mode==='target'||$('auto-advance').checked)evaluateNow();
+    if(!evalBaseline||config.practice>0)evaluateNow();
     if(!checkGoal()){
       if(compute.backend==='webgpu'){
         $('gpu-status').textContent='Requesting high-performance WebGPU adapter and compiling kernels…';
@@ -1360,13 +1481,13 @@ $('train').onclick=async()=>{
         $('gpu-status').textContent='Active WebGPU: '+gpuEngine.adapterName;
       }else $('gpu-status').textContent='Active CPU backend. WebGPU is not used.';
       runClock=performance.now();
-      if(!trainEnvs)trainEnvs=newRolloutPool(config,compute);
+      if(!trainEnvs)trainEnvs=newRolloutPool(config,compute,sampling);
       for(let u=0;u<runGoal&&!pauseRequested;u++){
-        const result=await trainBatchUpdate(net,trainEnvs,weights,config,compute,lr,config.demoAssist>0?getDemoBank(config.stage):null,gpuEngine);
+        const result=await trainBatchUpdate(net,trainEnvs,weights,config,compute,lr,config.demoAssist>0?getAdaptiveDemoBank(config.stage):null,gpuEngine,sampling);
         trainEnvs=result.pool;latestStats=result.stats;const actions=latestStats.normalSteps+latestStats.practiceSteps;updates++;totalActions+=actions;runActions+=actions;run=u+1;
         perf.push({actions,rolloutMs:result.rolloutMs,optimizerMs:result.optimizerMs});if(perf.length>20)perf.shift();
         history.push(latestStats.reward);diagnostics.push(recordDiagnostics(latestStats));if(history.length>MAX_HISTORY){history.shift();diagnostics.shift()}
-        if(updates%25===0){evaluateNow();if(checkGoal())break}else chart();
+        if(updates%25===0){evaluateNow();if(checkGoal())break;if(targetPlan.mode==='target'&&adaptive.patience>0&&plateauChecks>=adaptive.patience){plateau=true;break}}else chart();
         // Yield after every rollout. Pause remains available even with no cap.
         await new Promise(r=>setTimeout(r,0));
       }
@@ -1380,11 +1501,14 @@ $('train').onclick=async()=>{
       if(preparedNext==='complete')notice(msg+' Final practice stage complete; continue to normal gameplay manually.'+saved,'training');
       else if(preparedNext)notice(msg+' Next stage selected; review and click Start when ready.'+saved,'training');
       else notice(msg+saved,'training');
+    }else if(plateau){
+      let saved='';try{localStorage.setItem('tetris-ppo-plateau-v12',JSON.stringify(checkpoint()));saved=' Plateau checkpoint saved (includes best actor).'}catch(e){saved=' Use Save checkpoint.'}
+      notice('Plateau stop: '+plateauChecks+' evaluations without improved worst-piece/overall success. Target not met. Restore best actor or run targeted correction before restarting.'+saved,'training');
     }else if(pauseRequested)notice('Paused after '+run+' additional PPO updates (total '+updates+'). Start again to continue without resetting the actor.','training');
     else if(targetPlan.mode==='target')notice('Update cap reached after '+run+' additional PPO updates. Target not yet confirmed; Start again to continue.','training');
     else notice('Run recorded '+run+' additional PPO updates (total '+updates+').','training');
   }catch(e){notice('Training stopped: '+e.message+(compute.backend==='webgpu'?' · Select CPU to retry if needed.':''),'training');if(compute.backend==='webgpu')$('gpu-status').textContent='WebGPU stopped: '+e.message;console.error(e)}
-  finally{if(runClock)runElapsed=performance.now()-runClock;gpuEngine?.destroy();gpuEngine=null;training=false;pauseRequested=false;$('train').disabled=false;syncTarget();lockCompute();if(preparedNext&&preparedNext!=='complete')selectNextStage(preparedNext);else resetPreview(true);chart()}
+  finally{if(runClock)runElapsed=performance.now()-runClock;gpuEngine?.destroy();gpuEngine=null;training=false;pauseRequested=false;$('train').disabled=false;syncTarget();lockCompute();syncAdaptive();if(preparedNext&&preparedNext!=='complete')selectNextStage(preparedNext);else resetPreview(true);chart()}
 };
 $('stop').onclick=()=>{pauseRequested=true;warmStop=true;if(training)chart()};
 $('easy-setup').onclick=()=>{if(!idle())return;$('practice').value='100';$('practice-stage').value='center';$('demo-assist').value='0';$('gravity').value='300';$('guidance').value='2';$('entropy').value='.02';resetPreview(true);notice('Easy one-line settings selected. For the benchmark architecture, select 32×32, build it, then Start PPO training.','training')};
@@ -1394,6 +1518,57 @@ function getDemoBank(stage){
   if(demoBankStage!==stage||!demoBank){demoBank=makeDemonstrations(stage,12000,game.seeded(6373+game.STAGE_ORDER.indexOf(stage)*97));demoBankStage=stage}
   return demoBank;
 }
+function getAdaptiveDemoBank(stage){
+  const bank=getDemoBank(stage);
+  if(!sampling)return bank;
+  if(!weightedBank)weightedBank=weightedDemoBank(bank,sampling,12000);
+  return weightedBank;
+}
+$('adaptive-sampling').onchange=$('plateau-patience').onchange=()=>{
+  if(training||warming)return;
+  try{adaptive=readAdaptive();refreshSampling();resetPlateau();chart()}catch(e){syncAdaptive();notice(e.message,'training')}
+};
+$('adaptive-repair').onclick=async()=>{
+  if(!idle())return;
+  let next;try{next=readConfig()}catch(e){return notice(e.message,'training')}
+  if(!game.newStage(next.stage)||next.practice!==100)return notice('Select Stage 3A–3D and 100% practice first.','training');
+  if(proposedHidden().join(',')!==hidden.join(','))return notice('Restore your trained architecture first.','training');
+  if(Object.keys(game.defaults).some(k=>Number($('r_'+k).value)!==weights[k]))return notice('Apply edited rewards first.','training');
+  if(!confirm('Targeted correction uses supervised shortest-path demonstrations, NOT PPO. It may rescale actor logits and will reset optimizer/curves if an improved candidate is kept. Save checkpoint first. Continue?'))return;
+  const original=net.toJSON(),beforeConfig=config,originalOpt=net.optimizerState();
+  let epoch=0,changed=false;
+  warming=true;warmStop=false;previewRunning=false;$('train').disabled=true;$('warm-start').disabled=true;syncTarget();lockCompute();syncAdaptive();
+  try{
+    const evaluate=n=>game.evaluatePractice(n,next.stage,weights,next.gravity);
+    const before=evaluate(net);let best=original,bestEv=before,bestQ=evaluate(quantizedActor(net));
+    const score=(ev,q)=>evaluationScore(ev,next.stage)+.1*evaluationScore(q,next.stage);
+    let bestScore=score(bestEv,bestQ);
+    temperActor(net);net.resetOptimizer();
+    let bank=null;
+    for(let i=0;i<25&&!warmStop;i++){
+      if(i%10===0)bank=makeRepairBank(net,next.stage,weights,next.gravity,18000,600);
+      const probs=pieceSampling(next.stage,evaluate(net));
+      const loss=repairEpoch(net,bank,probs,18000,.00035),ev=evaluate(net),q=evaluate(quantizedActor(net));epoch=i+1;
+      const rank=score(ev,q);
+      if(rank>bestScore){bestScore=rank;best=net.toJSON();bestEv=ev;bestQ=q;changed=true}
+      $('warm-status').textContent='Targeted correction '+epoch+'/25 · loss '+fmt(loss,3)+' · greedy '+ev.cleared+'% · best '+bestEv.cleared+'% · Q8.8 '+bestQ.cleared+'%';
+      await new Promise(r=>setTimeout(r,0));
+      if(game.mastery(bestEv,next.stage,targetPlan.overall,targetPlan.perPiece)&&game.mastery(bestQ,next.stage,targetPlan.overall,targetPlan.perPiece))break;
+    }
+    net.load(best);
+    if(changed){config=next;resetMetrics();trainEnvs=newRolloutPool(config,compute);lastWarmStart={stage:config.stage,epochs:epoch,before:before.cleared/before.trials,after:bestEv.cleared/bestEv.trials,method:'adaptive correction'};evaluateNow()}
+    else{net.restoreOptimizer(originalOpt);config=beforeConfig}
+    $('warm-status').textContent='Targeted correction finished · '+before.cleared+'% → '+bestEv.cleared+'% fixed greedy · '+bestQ.cleared+'% Q8.8 · '+epoch+' supervised epochs, no PPO updates counted. '+(changed?'Save checkpoint and run fresh evaluation.':'Original actor retained.');
+  }catch(e){net.load(original);net.restoreOptimizer(originalOpt);config=beforeConfig;notice('Correction stopped: '+e.message,'training')}
+  finally{warming=false;syncTarget();lockCompute();syncAdaptive();$('warm-start').disabled=false;$('train').disabled=false;resetPreview(true);chart()}
+};
+$('qtest').onclick=()=>{
+  if(!idle())return;
+  if(!config.practice){notice('Apply a practice stage first.','checkpoint');return}
+  const q=quantizedActor(net),ev=game.evaluatePractice(net,config.stage,weights,config.gravity,1000,416421),qe=game.evaluatePractice(q,config.stage,weights,config.gravity,1000,416421),fixed=game.evaluatePractice(q,config.stage,weights,config.gravity);
+  $('qresult').textContent='Applied '+config.stage+' · update '+updates+' · fresh 1,000 trials: float '+fmt(ev.cleared/10,1)+'%, Q8.8 '+fmt(qe.cleared/10,1)+'%. Fixed Q8.8 '+fixed.cleared+'%. Fresh by piece (float / Q8.8): '+game.STAGES[config.stage].pieces.map(i=>game.PIECE_NAMES[i]+' '+fmt(100*ev.byPiece[i].cleared/ev.byPiece[i].trials,1)+'% / '+fmt(100*qe.byPiece[i].cleared/qe.byPiece[i].trials,1)+'%').join(' · ');
+};
+
 $('warm-start').onclick=async()=>{
   if(!idle())return;
   let next;try{next=readConfig()}catch(e){notice(e.message,'training');return}
@@ -1401,7 +1576,7 @@ $('warm-start').onclick=async()=>{
   if(proposedHidden().join(',')!==hidden.join(','))return notice('Restore your trained architecture or build the proposed network first.','training');
   if(Object.keys(game.defaults).some(k=>Number($('r_'+k).value)!==weights[k]))return notice('Apply the edited rewards first.','training');
   if(!confirm('Warm-start will update the existing actor using optional supervised demonstrations, not PPO. Save a checkpoint first. Continue?'))return;
-  warming=true;warmStop=false;previewRunning=false;syncTarget();lockCompute();$('warm-start').disabled=true;$('train').disabled=true;renderPreview();
+  warming=true;warmStop=false;previewRunning=false;syncTarget();lockCompute();syncAdaptive();$('warm-start').disabled=true;$('train').disabled=true;renderPreview();
   let epoch=0,before,best=null,bestEval=null;
   try{
     config=next;net.resetOptimizer();trainEnvs=newRolloutPool(config,compute);resetMetrics();
@@ -1421,7 +1596,7 @@ $('warm-start').onclick=async()=>{
     evaluateNow();
     $('warm-status').textContent='Warm-start complete · '+fmt(100*lastWarmStart.before,0)+'% → '+fmt(100*lastWarmStart.after,0)+'% greedy success · '+epoch+' supervised epochs · no PPO updates counted. Save checkpoint, then Start PPO.';
   }catch(e){notice('Warm-start stopped: '+e.message,'training')}
-  finally{warming=false;syncTarget();lockCompute();$('warm-start').disabled=false;$('train').disabled=false;resetPreview(true);chart()}
+  finally{warming=false;syncTarget();lockCompute();syncAdaptive();$('warm-start').disabled=false;$('train').disabled=false;resetPreview(true);chart()}
 };
 $('restore-best').onclick=()=>{
   if(!idle()||!bestNetwork)return;
@@ -1430,7 +1605,7 @@ $('restore-best').onclick=()=>{
   notice('Best evaluated actor restored; optimizer reset. Save checkpoint before proceeding.','training');
 };
 function checkpoint(){
-  return {version:2,hidden,network:net.toJSON(),weights,history,diagnostics,updates,totalActions,compute:{...compute},lr:Number($('lr').value),gravity:config.gravity*100,config:{...config},optimizer:net.optimizerState(),targetPlan:{...targetPlan},masteryStreak,lastMasteryUpdate,lastWarmStart,bestPractice,bestNetwork,latestStats,evalBaseline,evalLatest,practiceBaseline,practiceLatest};
+  return {version:2,hidden,network:net.toJSON(),weights,history,diagnostics,updates,totalActions,compute:{...compute},lr:Number($('lr').value),gravity:config.gravity*100,config:{...config},optimizer:net.optimizerState(),targetPlan:{...targetPlan},adaptivePlan:{...adaptive},masteryStreak,lastMasteryUpdate,lastWarmStart,bestPractice,bestNetwork,latestStats,evalBaseline,evalLatest,practiceBaseline,practiceLatest};
 }
 function validConfig(c){
   return c&&Number.isInteger(c.gravity)&&c.gravity>=1&&c.gravity<=20&&Number.isFinite(c.entropy)&&c.entropy>=0&&c.entropy<=.2&&Number.isFinite(c.guidance)&&c.guidance>=0&&c.guidance<=5&&Number.isInteger(c.practice)&&c.practice>=0&&c.practice<=100&&Object.hasOwn(game.STAGES,c.stage)&&Number.isFinite(c.demoAssist)&&c.demoAssist>=0&&c.demoAssist<=10&&(!c.demoAssist||(game.newStage(c.stage)&&c.practice===100));
@@ -1463,9 +1638,10 @@ function load(c){
 
   if(!practiceLatest?.byPiece&&targetPlan.perPiece>0){masteryStreak=0;lastMasteryUpdate=-1}
   if(diagnostics.length&&practiceLatest?.update===updates&&practiceLatest.trials>0){diagnostics[diagnostics.length-1]??={shaped:null,success:null,entropy:null,greedy:null};diagnostics.at(-1).greedy=100*practiceLatest.cleared/practiceLatest.trials;}
-  $('lr').value=Number.isFinite(c.lr)?c.lr:.0007;trainEnvs=newRolloutPool(config,compute);syncConfig();syncTarget();syncCompute();$('gpu-status').textContent='Checkpoint loaded. Selected backend is used when training starts.';sync();notice('Checkpoint loaded; ready to continue training','checkpoint');
+  adaptive=c.adaptivePlan&&typeof c.adaptivePlan.enabled==='boolean'&&Number.isInteger(c.adaptivePlan.patience)&&c.adaptivePlan.patience>=0&&c.adaptivePlan.patience<=1000?{...c.adaptivePlan}:{enabled:true,patience:20};refreshSampling();resetPlateau();$('qresult').textContent='';$('lr').value=Number.isFinite(c.lr)?c.lr:.0007;trainEnvs=newRolloutPool(config,compute,sampling);syncConfig();syncTarget();syncCompute();syncAdaptive();$('gpu-status').textContent='Checkpoint loaded. Selected backend is used when training starts.';sync();notice('Checkpoint loaded; ready to continue training','checkpoint');
 }
-function download(name,data){let url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('save').onclick=()=>download('tetris-checkpoint.json',checkpoint());$('load').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()))}catch(err){notice(err.message)}e.target.value=''};$('local').onclick=()=>{try{localStorage.setItem('tetris-ppo-v2',JSON.stringify(checkpoint()));notice('Saved in browser','checkpoint')}catch(e){notice(e.message)}};$('restore').onclick=()=>{try{load(JSON.parse(localStorage.getItem('tetris-ppo-v2')||'null'))}catch(e){notice('No valid browser checkpoint: '+e.message,'checkpoint')}};$('restore-target').onclick=()=>{try{const saved=localStorage.getItem('tetris-ppo-target-v10');if(!saved)throw Error('No target checkpoint saved yet');load(JSON.parse(saved))}catch(e){notice(e.message,'checkpoint')}};$('export').onclick=()=>{let p=net.toJSON();p.architecture[p.architecture.length-1]=5;p.weights[p.weights.length-1]=p.weights.at(-1).slice(0,5*hidden.at(-1));p.biases[p.biases.length-1]=p.biases.at(-1).slice(0,5);download('tetris-actor.json',p)};$('qexport').onclick=()=>download('tetris-actor-q8_8.json',exportQ(net));render();syncConfig();syncTarget();syncCompute();trainEnvs=newRolloutPool(config,compute);sync();$('boot-status').hidden=true;
+function download(name,data){let url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('save').onclick=()=>download('tetris-checkpoint.json',checkpoint());$('load').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()))}catch(err){notice(err.message)}e.target.value=''};$('local').onclick=()=>{try{localStorage.setItem('tetris-ppo-v2',JSON.stringify(checkpoint()));notice('Saved in browser','checkpoint')}catch(e){notice(e.message)}};$('restore').onclick=()=>{try{load(JSON.parse(localStorage.getItem('tetris-ppo-v2')||'null'))}catch(e){notice('No valid browser checkpoint: '+e.message,'checkpoint')}};$('restore-target').onclick=()=>{try{const saved=localStorage.getItem('tetris-ppo-target-v10');if(!saved)throw Error('No target checkpoint saved yet');load(JSON.parse(saved))}catch(e){notice(e.message,'checkpoint')}};$('export').onclick=()=>{let p=net.toJSON();p.architecture[p.architecture.length-1]=5;p.weights[p.weights.length-1]=p.weights.at(-1).slice(0,5*hidden.at(-1));p.biases[p.biases.length-1]=p.biases.at(-1).slice(0,5);download('tetris-actor.json',p)};$('restore-plateau').onclick=()=>{try{const saved=localStorage.getItem('tetris-ppo-plateau-v12');if(!saved)throw Error('No plateau checkpoint saved yet');load(JSON.parse(saved))}catch(e){notice(e.message,'checkpoint')}};
+$('qexport').onclick=()=>{const q=actorQuantizationInfo(net);if(q.clipped&&!confirm(q.clipped+' actor parameters will clip in signed Q8.8. Export anyway?'))return;download('tetris-actor-q8_8.json',exportQ(net))};render();syncConfig();syncTarget();syncCompute();syncAdaptive();trainEnvs=newRolloutPool(config,compute);sync();$('boot-status').hidden=true;
 
 window.__tetrisReady=true;
 }catch(error){

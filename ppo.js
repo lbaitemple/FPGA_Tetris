@@ -67,3 +67,34 @@ export class Net {
 }
 export function gae(traj,gamma=.99,lambda=.95,bootstrap=0){let ga=0,next=bootstrap;for(let i=traj.length-1;i>=0;i--){let t=traj[i],nonterminal=t.done?0:1,delta=t.r+gamma*next*nonterminal-t.v;ga=delta+gamma*lambda*nonterminal*ga;t.adv=ga;t.ret=ga+t.v;next=t.v}return traj}
 export function exportQ(net){let p=net.toJSON();return {format:'signed Q8.8',architecture:[...p.architecture.slice(0,-1),net.a],weights:p.weights.map((w,i)=>(i===p.weights.length-1?w.slice(0,net.a*p.architecture.at(-2)):w).map(v=>Math.max(-32768,Math.min(32767,Math.round(v*256))))),biases:p.biases.map((w,i)=>(i===p.biases.length-1?w.slice(0,net.a):w).map(v=>Math.max(-32768,Math.min(32767,Math.round(v*256))))),note:'Input features must be reproduced identically on FPGA. RTL implementation is not included.'}}
+
+// Same signed Q8.8 arithmetic originally documented for FPGA export. This
+// is a browser-side reference simulation, not a measurement of FPGA RTL.
+export function quantizedActor(net){
+  const q=exportQ(net);
+  return {greedy(x){
+    let a=x.map(v=>Math.round(v*256));
+    for(let l=0;l<q.weights.length;l++){
+      const ni=a.length,no=q.architecture[l+1],b=[];
+      for(let j=0;j<no;j++){
+        let sum=q.biases[l][j]*256;
+        for(let i=0;i<ni;i++)sum+=q.weights[l][j*ni+i]*a[i];
+        let v=Math.floor(sum/256);if(l<q.weights.length-1)v=Math.max(0,v);
+        b.push(Math.max(-32768,Math.min(32767,v)))
+      }
+      a=b;
+    }
+    return a.indexOf(Math.max(...a))
+  }};
+}
+export function actorQuantizationInfo(net){
+  const p=net.toJSON(),w=p.weights.flatMap((a,i)=>i===p.weights.length-1?a.slice(0,net.a*net.layers.at(-2)):a),b=p.biases.flatMap((a,i)=>i===p.biases.length-1?a.slice(0,net.a):a);
+  const all=[...w,...b];return {clipped:all.filter(v=>v<-128||v>32767/256).length,maxAbs:Math.max(...all.map(Math.abs)),parameters:all.length}
+}
+// Positive temperature rescale of the actor head, leaving greedy argmax
+// unchanged in float arithmetic and leaving the critic unchanged.
+export function temperActor(net,maxOutputWeight=24){
+  const l=net.W.length-1,n=net.a*net.layers.at(-2);
+  const factor=Math.min(1,maxOutputWeight/Math.max(1e-12,...net.W[l].slice(0,n).map(Math.abs),...net.B[l].slice(0,net.a).map(Math.abs)));
+  if(factor<1){for(let i=0;i<n;i++)net.W[l][i]*=factor;for(let i=0;i<net.a;i++)net.B[l][i]*=factor;net.resetOptimizer()}return factor;
+}

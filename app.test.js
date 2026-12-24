@@ -200,3 +200,23 @@ $('compute-backend').value='webgpu';$('compute-backend').onchange();$('updates')
 await $('train').click();assert.match($('training-notice').textContent,/Training stopped: WebGPU/);
 $('local').click();const failedGPU=JSON.parse(storage.get('tetris-ppo-v2'));assert.equal(failedGPU.updates,202);assert.equal(failedGPU.totalActions,100512);assert.deepEqual(failedGPU.network,v11.network);
 console.log('Exact standalone HTML integration passed: '+(blocked?'restricted Web Serial does not block startup or training':'gameplay, mock serial action, pause, timeout and reconnect')+', reward editor, PPO update and checkpoint.');
+
+// V12 plateau stop must not be reported as target mastery or overwrite its save.
+$('auto-advance').checked=false;storage.set('tetris-ppo-v2',JSON.stringify(sample));$('restore').click();
+$('training-mode').value='target';$('target-success').value='100';$('target-piece').value='100';$('target-confirmations').value='10';$('target-cap').value='0';$('training-mode').onchange();
+$('plateau-patience').value='1';$('plateau-patience').onchange();$('lr').value='0.000000000001';$('rollout-size').value='64';$('minibatch-size').value='32';
+await $('train').click();assert.match($('training-notice').textContent,/Plateau stop/);
+const plateau=JSON.parse(storage.get('tetris-ppo-plateau-v12'));assert.equal(plateau.updates,225);assert.equal(plateau.adaptivePlan.patience,1);assert(plateau.bestNetwork);assert.equal(JSON.parse(storage.get('tetris-ppo-target-v10')).updates,200);
+$('restore-plateau').click();assert.match($('progress').textContent,/225 PPO updates/);
+$('qtest').click();assert.match($('qresult').textContent,/fresh 1,000 trials: float/);
+console.log('V12 plateau save/restore and fixed-point evaluation UI passed');
+if(process.env.CHECKPOINT_PATH){
+  const repaired=JSON.parse(readFileSync(process.env.CHECKPOINT_PATH,'utf8'));
+  storage.set('tetris-ppo-v2',JSON.stringify(repaired));$('restore').click();
+  assert.match($('progress').textContent,/655,?131 PPO updates/);
+  assert.match($('target-progress').textContent,/98% \/ 95% target/);
+  $('evaluate').click();assert.match($('target-progress').textContent,/98% \/ 95% target/);
+  $('qtest').click();assert.match($('qresult').textContent,/95.1%, Q8.8 95.0%/);
+  $('local').click();assert.deepEqual(JSON.parse(storage.get('tetris-ppo-v2')).network,repaired.network);
+  console.log('Delivered repaired 16x16 checkpoint opened and independently evaluated successfully');
+}

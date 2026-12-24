@@ -96,14 +96,14 @@ export function practicePotential(e){
   }
   return -Math.abs(e.p.x-e.targetX)/9;
 }
-export function evaluatePractice(net,stage,w=defaults,gravity=3,trials=100){
+export function evaluatePractice(net,stage,w=defaults,gravity=3,trials=100,seedOffset=0){
   let cleared=0,ticks=0,reward=0;const byPiece=PIECE_NAMES.map(()=>({cleared:0,trials:0}));
   const group=STAGES[stage].pieces;
   for(let i=0;i<trials;i++){
     // New stages use stratified fixed seeds so each eligible type is tested.
     // Preserve the legacy stage 1/2/mixed trials exactly.
     const type=newStage(stage)?group[i%group.length]:null;
-    let e=trainingStart(1,seeded(91827+i*283),stage,type);
+    let e=trainingStart(1,seeded(91827+i*283+seedOffset),stage,type);
     const row=byPiece[e.p.type];row.trials++;
     for(let j=0;j<300;j++){
       const t=step(e,net.greedy(obs(e)),w,gravity);e=t.env;ticks++;reward+=t.reward;
@@ -123,28 +123,35 @@ export function mastery(result,stage,overall=95,perPiece=90){
 // A legal one-line teacher used ONLY for optional imitation warm-start.
 // It searches horizontal / orientation configurations above the stack.
 // Training examples are labelled with a valid first move on a shortest path.
-export function demonstrationAction(e){
-  if(!e.clearTargets?.length)return null;
+export function demonstrationActions(e){
+  if(!e.clearTargets?.length)return [];
   const key=(x,r)=>x+10*r;
   const targets=new Set(e.clearTargets.map(t=>key(t.x,t.rot)));
-  const source=key(e.p.x,e.p.rot);
-  if(targets.has(source))return STAY;
-  const visited=new Set([source]),queue=[{p:e.p,first:null}];
-  for(let i=0;i<queue.length;i++){
-    const node=queue[i];
-    for(let a=0;a<4;a++){
-      const p={...node.p};
-      if(a===0)p.x--;if(a===1)p.x++;
-      if(a>=2){p.m=rotate(p.m,a===3);p.rot=(p.rot+(a===3?1:3))%4}
-      if(!valid(e.board,p))continue;
-      const k=key(p.x,p.rot);if(visited.has(k))continue;
-      visited.add(k);const first=node.first??a;
-      if(targets.has(k))return first;
-      queue.push({p,first})
-    }
+  const source=key(e.p.x,e.p.rot);if(targets.has(source))return [STAY];
+  function moved(p,a){
+    const q={...p};if(a===0)q.x--;if(a===1)q.x++;
+    if(a>=2){q.m=rotate(q.m,a===3);q.rot=(q.rot+(a===3?1:3))%4}
+    return valid(e.board,q)?q:null;
   }
-  return null;
+  // Run shortest-path BFS from each legal first move (at the current row).
+  // More than one action can lead along an equally short clearing route.
+  let min=Infinity,result=[];
+  for(let first=0;first<4;first++){
+    const p=moved(e.p,first);if(!p)continue;
+    const seen=new Set([source,key(p.x,p.rot)]),queue=[{p,dist:1}];let found=Infinity;
+    for(let i=0;i<queue.length;i++){
+      const node=queue[i];if(node.dist>min)break;
+      if(targets.has(key(node.p.x,node.p.rot))){found=node.dist;break}
+      for(let a=0;a<4;a++){
+        const q=moved(node.p,a);if(!q)continue;const k=key(q.x,q.rot);
+        if(seen.has(k))continue;seen.add(k);queue.push({p:q,dist:node.dist+1})
+      }
+    }
+    if(found<min){min=found;result=[first]}else if(found===min&&Number.isFinite(found))result.push(first)
+  }
+  return result;
 }
+export function demonstrationAction(e){return demonstrationActions(e)[0]??null}
 export function sampleDemonstration(stage,rng=Math.random,type=null){
   const e=trainingStart(1,rng,stage,type);
   // Include all legal orientations and positions, including states not visited
@@ -152,5 +159,5 @@ export function sampleDemonstration(stage,rng=Math.random,type=null){
   const rot=Math.floor(rng()*4),m=oriented(e.p.type,rot);
   const p={type:e.p.type,m,rot,x:Math.floor(rng()*(11-m[0].length)),y:13+Math.floor(rng()*(21-m.length-13))};
   if(!valid(e.board,p))return null;
-  e.p=p;const a=demonstrationAction(e);return a===null?null:{x:obs(e),a,type:e.p.type};
+  e.p=p;const allowed=demonstrationActions(e);return allowed.length?{x:obs(e),a:allowed[0],allowed,type:e.p.type}:null;
 }
