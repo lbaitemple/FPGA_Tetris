@@ -49,3 +49,10 @@ assert.equal(JSON.stringify(v13Frozen.toJSON()),v13Before);assert.equal(v13Resul
 const v13Stop=g.masteryValidation(v13Frozen,'all',g.defaults,5,v13Target,false);
 assert.equal(v13Stop.batches.length,1);assert.equal(v13Stop.mastered,false);
 console.log('V13 frozen actor, balanced validation cohorts and fail-fast verified');
+
+const clearTests=g.lineClearTest();assert(clearTests.every(t=>t.passed));assert.deepEqual(clearTests.map(t=>t.cleared),[1,2,3,4]);
+const baseline=g.evaluateFull(null,g.defaults,5,g.FULL_SEEDS.slice(0,5),80,18000,true);assert.equal(baseline.successes,5);assert(baseline.minLines>=10);console.log('V15 engine row-lock/removal tests and empty-board placement-search baseline passed.');
+
+const fs=await import('node:fs');for(const [f,avg] of [['planner-checkpoint.json',22.35],['planner-compact.json',18.95]]){const c=JSON.parse(fs.readFileSync(new URL(f,import.meta.url))),n=new Net(33,c.hidden,40);n.load(c.network);const r=g.evaluatePlanner(n);assert.equal(r.successes,20);assert.equal(r.avgLines,avg);const before=JSON.stringify(n.toJSON());const update=g.plannerPPOUpdate(n,null,{pieces:12,lanes:3,lr:.00005,rng:g.seeded(781)});assert.equal(update.pieces,12);assert(Number.isFinite(update.reward));assert.notEqual(JSON.stringify(n.toJSON()),before);assert(n.optimizerState().t>0)}console.log('Both placement networks clear rows in every one of 20 full games; real masked placement PPO updates verified.');
+
+const falling=g.lineClearFixture(1);falling.board[18][0]=1;assert.equal(falling.lines,0);assert(falling.board[19].some(x=>!x));const locked=g.step(falling,g.STAY,g.defaults,5);assert.equal(locked.cleared,1);assert.equal(locked.env.board[19][0],1);assert.equal(locked.env.board[19].filter(Boolean).length,1);console.log('Blocks above cleared row shift down correctly; active piece does not mutate board before lock.');

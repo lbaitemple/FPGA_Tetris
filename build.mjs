@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {Script} from 'node:vm';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const modules=[
-  ['game','game.js',['OBS','ACTIONS','STAY','TICK','TRAIN_STEPS','keys','defaults','OBS_NAMES','OBS_MAX','rawObs','uartObs','obs','create','step','draw','stats','landingPotential','seeded','evaluate','trainingStart','practicePotential','evaluatePractice','PIECE_NAMES','STAGES','STAGE_ORDER','newStage','mastery','masteryValidation','demonstrationAction','demonstrationActions','sampleDemonstration']],
+  ['game','game.js',['OBS','ACTIONS','STAY','TICK','TRAIN_STEPS','keys','defaults','OBS_NAMES','OBS_MAX','rawObs','uartObs','obs','create','step','draw','stats','landingPotential','seeded','evaluate','trainingStart','practicePotential','evaluatePractice','PIECE_NAMES','STAGES','STAGE_ORDER','newStage','mastery','masteryValidation','demonstrationAction','demonstrationActions','sampleDemonstration','lineClearFixture','lineClearTest','placementPlan','placementController','FULL_SEEDS','evaluateFull','normalDemonstrations','placementCandidates','neuralPlacementController','evaluatePlanner','plannerPPOUpdate']],
   ['ppo','ppo.js',['Net','gae','exportQ','quantizedActor','actorQuantizationInfo','temperActor']],
   ['uart','serial.js',['SERIAL','TIMEOUT_MS','encodeObservations','SerialController']],
   ['trainer','trainer.js',['ROLLOUT','trainUpdate','newTrainingEnvs','makeDemonstrations','imitationEpoch','DEFAULT_COMPUTE','validCompute','newRolloutPool','collectParallelRollout','trainBatchUpdate','pieceSampling','evaluationScore','weightedDemoBank','repairEpoch','makeRepairBank']],
@@ -40,7 +40,7 @@ const {Net,gae,exportQ,quantizedActor,actorQuantizationInfo,temperActor}=ppo;
 const {SerialController}=uart;
 const {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch,DEFAULT_COMPUTE,validCompute,newRolloutPool,trainBatchUpdate,pieceSampling,evaluationScore,weightedDemoBank,repairEpoch,makeRepairBank}=trainer;
 const {WebGPUPPO}=webgpu;
-const REFERENCE_CHECKPOINT=${JSON.stringify(JSON.parse(read("reference-checkpoint.json")))};\n${app}
+const PLANNER_CHECKPOINT=${JSON.stringify(JSON.parse(read("planner-checkpoint.json")))};\nconst PLANNER_COMPACT=${JSON.stringify(JSON.parse(read("planner-compact.json")))};\nconst FULL_CHECKPOINT=${JSON.stringify(JSON.parse(read("full-checkpoint.json")))};\nconst REFERENCE_CHECKPOINT=${JSON.stringify(JSON.parse(read("reference-checkpoint.json")))};\n${app}
 window.__tetrisReady=true;
 }catch(error){
   window.__tetrisBootError(error && error.message ? error.message : String(error));

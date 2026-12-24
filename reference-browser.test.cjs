@@ -9,6 +9,9 @@ const path=require('node:path');
   await p.goto('file://'+path.resolve('index.html'));
   await p.waitForFunction(()=>window.__tetrisReady===true);
   const text=id=>p.locator('#'+id).innerText();
+  assert.equal(await text('planner-success'),'20/20');
+  assert.equal(Number(await text('planner-mean')),18.95);
+  await p.locator('#reference-load').click();
   assert.match(await text('reference-identity'),/MATCH.*LOCKED/);
   assert.match(await text('reference-result'),/3\/3 PASSED/);
   assert.match(await text('reference-details'),/695\/700.*97.0%/);
@@ -35,7 +38,7 @@ const path=require('node:path');
   assert.match(await text('reference-identity'),/MATCH.*unlocked/);
   await p.locator('#reference-load').click();
   assert.match(await text('reference-identity'),/MATCH.*LOCKED/);
-  await p.screenshot({path:'/tmp/tetris-v14-browser.png'});
+  await p.screenshot({path:'/tmp/tetris-v15-browser.png'});
   assert.deepEqual(errs,[]);
   console.log('Chromium standalone reference, upload, verification, protection and restore OK');
  }finally{await b.close()}

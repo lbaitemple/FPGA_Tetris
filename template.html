@@ -1,11 +1,11 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V14</title><!-- INLINE_STYLES --></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V14</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V14… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V15</title><!-- INLINE_STYLES --></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V15</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V15… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
 <div class="layout play-layout">
   <div>
     <div class="panel game-panel">
       <div class="game-heading"><div><span class="eyebrow">LINES CLEARED</span><strong id="lines">0</strong></div><div><span class="eyebrow">CONTROL</span><strong id="action-display">STAY</strong></div><div><span class="eyebrow">GAME STATE</span><strong id="status" role="status">Ready</strong></div></div>
       <canvas id="game" width="640" height="480" aria-label="Falling-block game board"></canvas>
       <div class="button-row"><button id="start" class="primary">Start game</button><button id="pause">Pause / resume</button><button id="configure-ppo" class="configure">Configure PPO rewards &amp; network</button></div>
-      <div id="controls" class="button-row" aria-label="Manual game actions"></div>
+      <div class="button-row"><button id="row-demo">Prepare row-clear test</button><button id="row-lock" disabled>Lock test piece</button></div><p id="row-test-status" class="setting-status" role="status"></p><div id="controls" class="button-row" aria-label="Manual game actions"></div>
       <p class="small">Keyboard: ← / → move, Z / X rotate, no key = stay.</p>
       <div class="gravity-control"><label for="game-gravity">Gravity <output id="gravity-display">500 ms / row</output></label><input id="game-gravity" type="range" min="100" max="1000" step="100" value="500"><div class="range-labels"><span>100 ms · Fast</span><span>1000 ms · Slow</span></div></div>
       <p id="stats" class="small"></p>
@@ -17,7 +17,7 @@
   </div>
   <aside>
     <div class="panel"><h3>Falling piece controller</h3>
-      <label for="mode">Control mode</label><select id="mode"><option value="manual">Human / keyboard</option><option value="ai">Browser PPO actor</option><option value="fpga">DE10-Lite / USB-UART</option></select>
+      <label for="mode">Control mode</label><select id="mode"><option value="manual">Human / keyboard</option><option value="ai">Browser neural actor</option><option value="planner">Neural placement planner (40 outputs)</option><option value="teacher">Placement-search baseline (not RL)</option><option value="fpga">DE10-Lite / USB-UART</option></select>
       <p id="mode-help" class="muted">Use the arrow keys to move and Z/X to rotate.</p>
       <p id="serial-status" role="status" class="serial-state" data-state="disconnected">Serial disconnected</p>
       <div class="serial-buttons"><button id="connect">Connect serial</button><button id="disconnect" disabled>Disconnect</button></div>
@@ -33,13 +33,36 @@
     <div><h2>RL Training</h2><p id="arch">Actor: 33 → 16 → 16 → 5 | Critic: shared trunk → 1 | Actor parameters: 901</p></div>
     <p id="notice" role="status" aria-live="polite" class="notice">Ready to configure PPO.</p>
   </div>
-  <section class="panel settings-panel reference-panel" aria-labelledby="reference-title">
+  <section class="panel settings-panel reference-panel" aria-labelledby="planner-title">
+<h3 id="planner-title">Full-game placement-level learner</h3>
+<p class="small">A separate neural network selects one of 40 column/rotation destinations per falling piece. A legal-movement FSM executes that choice with the five existing moves. No search score or teacher is used during neural gameplay. The old 33-input / five-action interface remains independent for FPGA.</p>
+<div class="monitor-metrics"><div><span>Architecture</span><strong id="planner-arch">—</strong></div><div><span>Mean cleared rows</span><strong id="planner-mean">—</strong></div><div><span>Games with ≥ 1 row</span><strong id="planner-success">—</strong></div><div><span>Mean pieces</span><strong id="planner-pieces">—</strong></div></div>
+<p id="planner-result" class="setting-status" role="status"></p>
+<div class="button-row"><button id="planner-play" class="primary">Play neural planner · fast demo</button><button id="planner-eval">Evaluate 20 complete games</button><button id="planner-reference">Load 128 × 128 pretrained planner</button><button id="planner-compact">Restore 64 × 64 PPO planner</button></div>
+<div class="form-grid"><label>Additional planner PPO updates<input id="planner-updates" type="number" min="1" max="2000" value="50"></label><label>Planner learning rate<input id="planner-lr" type="number" min=".000001" max=".01" step=".00001" value=".00008"></label></div>
+<div class="button-row"><button id="planner-train">Train placement PPO · CPU</button><button id="planner-pause">Pause planner training</button><button id="planner-save">Save planner checkpoint</button><button id="planner-export">Export planner Q8.8</button><button id="planner-qtest">Test planner Q8.8</button></div>
+<label for="planner-load">Load planner checkpoint<input id="planner-load" type="file" accept=".json"></label>
+<p id="planner-train-status" class="small" role="status"></p><p id="planner-qresult" class="small"></p>
+<p class="small">The 128 × 128 reference is supervised placement-score pretraining. The default 64 × 64 planner retains 55 PPO updates after supervised initialization. PPO fine-tunes whole-piece decisions using actual row rewards, masked illegal destinations, and CPU Adam/GAE; the best development-set model is kept. A planner export has 40 outputs and requires a different FPGA decision/FSM interface.</p>
+</section>
+<section class="panel settings-panel reference-panel" aria-labelledby="full-title">
+<h3 id="full-title">Full-game training and evaluation</h3>
+<p class="small">20 fixed empty-board games, up to 80 locked pieces per game, at 500 ms/row by default. Count actual cleared rows, not practice successes. The search baseline is a separate hand-coded controller, not the actor.</p>
+<div class="monitor-metrics"><div><span>Mean lines per game</span><strong id="full-mean">—</strong></div><div><span>Games clearing ≥ 1 row</span><strong id="full-success">—</strong></div><div><span>Mean pieces placed</span><strong id="full-pieces">—</strong></div><div><span>Best mean this session</span><strong id="full-best">—</strong></div></div>
+<p id="full-details" class="setting-status" role="status"></p><p id="full-baseline" class="small"></p><p id="engine-results" class="small"></p>
+<div class="button-row"><button id="full-load" class="primary">Load normal-game starter actor</button><button id="full-evaluate">Evaluate current actor</button><button id="full-compare">Evaluate search baseline</button><button id="full-play">Play search baseline</button><button id="full-restore">Restore best normal actor</button></div>
+<div class="button-row"><button id="full-setup">Set up normal-game PPO</button><button id="full-warm">Full-game demonstration warm-start</button></div>
+<div class="form-grid"><label>Goal: average rows per game<input id="full-target-lines" type="number" min="0.05" max="32" step="0.05" value="1"></label><label>Goal: games clearing a row (%)<input id="full-target-rate" type="number" min="5" max="100" step="5" value="80"></label></div>
+<label class="advance-control"><input id="full-stop" type="checkbox"> Stop normal-game PPO once both fixed benchmark goals are met</label>
+<p class="small">Use 0% practice, fixed updates, and optional normal-game demonstration assist. Goals are checked before starting, every 25 updates, and at run end. Fixed updates remain a maximum, not a claim of mastery. Normal-game starter is trained from real game demonstrations; more PPO is optional and may degrade it.</p>
+</section>
+<section class="panel settings-panel reference-panel" aria-labelledby="reference-title">
 <h3 id="reference-title">Stage 3D verified reference actor</h3>
 <p id="reference-source" class="small"></p><p id="reference-identity" class="setting-status"></p>
 <p id="reference-result" role="status"></p><p id="reference-details" class="small" style="white-space:pre-line"></p>
 <div class="button-row"><button id="reference-verify" class="primary">Verify current actor (no training)</button><button id="reference-load">Load verified 32 × 32 reference</button></div>
 <label class="advance-control"><input id="reference-unlock" type="checkbox"> Unlock training on verified reference (may reduce accuracy)</label>
-<p class="small">This edition opens with the embedded 32 × 32 checkpoint and runs actual independent tests. No upload or PPO training is necessary. The reference is protected from training and rebuilding until explicitly unlocked. Loading another checkpoint replaces the current actor. This tests prepared one-line placements, not normal-game skill.</p>
+<p class="small">The earlier practice-only checkpoint is retained as an optional reference. Load it explicitly to reproduce the independent Stage 3D practice tests. It is not a full-game actor. The reference is protected from training and rebuilding until explicitly unlocked. Loading another checkpoint replaces the current actor. This tests prepared one-line placements, not normal-game skill.</p>
 </section><div class="settings-grid">
     <section class="panel settings-panel" aria-labelledby="architecture-title">
       <h3 id="architecture-title">Actor Network — Hidden Layer Configuration</h3>

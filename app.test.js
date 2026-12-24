@@ -42,6 +42,24 @@ scripts.forEach((script,i)=>new Script(script,{filename:'index-inline-'+i+'.js'}
 assert.equal(window.__tetrisReady,true,$('boot-status').textContent);
 assert.equal($('boot-status').hidden,true);
 
+// Verify V15 starts with a normal-game actor, not the one-row practice model.
+assert.match($('reference-source').textContent,/Normal-game starter actor/);
+assert.match($('full-success').textContent,/^[0-9]+\/20$/);
+assert(Number($('full-mean').textContent)>0);
+assert.match($('engine-results').textContent,/1 row PASS.*4 rows PASS/);
+assert.equal($('planner-success').textContent,'20/20');
+assert.equal(Number($('planner-mean').textContent),18.95);
+$('planner-compact').click();assert.equal($('planner-success').textContent,'20/20');assert.equal(Number($('planner-mean').textContent),18.95);
+$('planner-reference').click();assert.equal(Number($('planner-mean').textContent),22.35);$('planner-compact').click();assert.equal(Number($('planner-mean').textContent),18.95);
+$('planner-qtest').click();assert.match($('planner-qresult').textContent,/Software Q8.8/);
+console.log($('planner-qresult').textContent);
+$('planner-play').click();for(let i=0;i<260;i++)tick();assert(Number($('lines').textContent)>0,'neural planner demo must clear actual rows');
+$('pause').click();$('tabs').querySelector('[data-tab=rl]').click();
+
+assert.equal(storage.size,0);
+$('full-compare').click();assert.match($('full-baseline').textContent,/20\/20 games clearing a row/);
+$('tabs').querySelector('[data-tab=play]').click();$('row-demo').click();assert.equal($('lines').textContent,0);$('row-lock').click();assert.equal($('lines').textContent,1);assert.match($('row-test-status').textContent,/0 full rows remain/);
+$('tabs').querySelector('[data-tab=rl]').click();$('reference-load').click();
 // Verify the embedded actor in the exact packaged HTML before legacy smoke tests.
 assert.match($('reference-source').textContent,/32 → 32/);
 assert.match($('reference-identity').textContent,/MATCH.*LOCKED/);
