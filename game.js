@@ -96,14 +96,16 @@ export function practicePotential(e){
   }
   return -Math.abs(e.p.x-e.targetX)/9;
 }
-export function evaluatePractice(net,stage,w=defaults,gravity=3,trials=100,seedOffset=0){
+export function evaluatePractice(net,stage,w=defaults,gravity=3,trials=100,seedOffset=0,scrambled=false){
   let cleared=0,ticks=0,reward=0;const byPiece=PIECE_NAMES.map(()=>({cleared:0,trials:0}));
   const group=STAGES[stage].pieces;
   for(let i=0;i<trials;i++){
     // New stages use stratified fixed seeds so each eligible type is tested.
     // Preserve the legacy stage 1/2/mixed trials exactly.
     const type=newStage(stage)?group[i%group.length]:null;
-    let e=trainingStart(1,seeded(91827+i*283+seedOffset),stage,type);
+    let seed=(91827+i*283+seedOffset)>>>0;
+    if(scrambled){seed^=seed>>>16;seed=Math.imul(seed,0x7feb352d);seed^=seed>>>15;seed=Math.imul(seed,0x846ca68b);seed^=seed>>>16;}
+    let e=trainingStart(1,seeded(seed),stage,type);
     const row=byPiece[e.p.type];row.trials++;
     for(let j=0;j<300;j++){
       const t=step(e,net.greedy(obs(e)),w,gravity);e=t.env;ticks++;reward+=t.reward;
@@ -118,6 +120,22 @@ export function mastery(result,stage,overall=95,perPiece=90){
   return STAGES[stage].pieces.every(type=>{
     const row=result.byPiece?.[type];return row&&row.trials>0&&100*row.cleared/row.trials>=perPiece;
   });
+}
+
+// V13 confirmation batches are deterministic, mutually distinct seed cohorts.
+// No changes to the actor/critic or optimizer are made between batches.
+// Fixed 100-trial monitoring remains unchanged; it is not a mastery gate.
+export function masteryValidation(net,stage,w=defaults,gravity=5,target={overall:95,perPiece:95,confirmations:3},complete=true){
+  const count=100*STAGES[stage].pieces.length;
+  const offsets=[1827311,3154207,5283791,7411639,9182717,11162831,13374977,15593159,17792849,19933817];
+  const batches=[];
+  for(let i=0;i<target.confirmations;i++){
+    const result=evaluatePractice(net,stage,w,gravity,count,offsets[i],true);
+    const passed=mastery(result,stage,target.overall,target.perPiece);
+    batches.push({...result,seedOffset:offsets[i],passed});
+    if(!passed&&!complete)break;
+  }
+  return {batches,passed:batches.filter(b=>b.passed).length,required:target.confirmations,mastered:batches.length===target.confirmations&&batches.every(b=>b.passed)};
 }
 
 // A legal one-line teacher used ONLY for optional imitation warm-start.

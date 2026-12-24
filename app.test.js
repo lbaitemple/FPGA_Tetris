@@ -143,14 +143,20 @@ assert.match($('warm-status').textContent,/no PPO updates counted/);assert.equal
 // Target mode: already-mastered actor must stop before any additional update.
 storage.set('tetris-ppo-v2',JSON.stringify(sample));$('restore').click();
 $('training-mode').value='target';$('training-mode').onchange();
-$('target-success').value='90';$('target-piece').value='90';$('target-confirmations').value='1';$('target-cap').value='0';$('target-confirmations').onchange();
+$('target-success').value='90';$('target-piece').value='90';$('target-confirmations').value='3';$('target-cap').value='0';$('target-confirmations').onchange();
 await $('train').click();assert.match($('training-notice').textContent,/Target reached: 100%/);
 assert.match($('progress').textContent,/200 PPO updates/);
 let targetSaved=JSON.parse(storage.get('tetris-ppo-target-v10'));
 assert.equal(targetSaved.updates,200);assert.equal(targetSaved.targetPlan.overall,90);assert.equal(targetSaved.targetPlan.mode,'target');
-assert.deepEqual(targetSaved.network,sample.network);assert.equal(JSON.parse(storage.get('tetris-ppo-v2')).updates,200);
+assert.deepEqual(targetSaved.network,sample.network);assert.equal(targetSaved.targetVerification.passed,3);assert.equal(targetSaved.targetVerification.batches.length,3);assert.equal(new Set(targetSaved.targetVerification.batches.map(b=>b.seedOffset)).size,3);assert.equal(JSON.parse(storage.get('tetris-ppo-v2')).updates,200);
 assert.match($('target-progress').textContent,/100% \/ 90% target/);
-// Cap: require ten distinct confirmations and allow only one additional update.
+// A deliberately weak frozen actor must fail; demanding additional confirmations alone cannot force PPO.
+const weak=JSON.parse(JSON.stringify(sample));
+weak.network.weights=weak.network.weights.map(layer=>layer.map(()=>0));weak.network.biases=weak.network.biases.map(layer=>layer.map(()=>0));weak.network.biases.at(-1)[4]=5;weak.optimizer=null;
+weak.bestNetwork=null;weak.bestPractice=null;weak.practiceLatest=null;weak.practiceBaseline=null;weak.targetPlan={mode:'target',overall:95,perPiece:95,confirmations:3,cap:1};
+storage.set('tetris-ppo-v2',JSON.stringify(weak));$('restore').click();assert.match($('mastery-status').textContent,/0\/3 independent/);
+$('verify-target').click();assert.match($('training-notice').textContent,/Target not met/);
+$('local').click();assert.deepEqual(JSON.parse(storage.get('tetris-ppo-v2')).network,weak.network);
 $('target-confirmations').value='10';$('target-confirmations').onchange();
 $('target-cap').value='1';$('target-cap').onchange();
 await $('train').click();assert.match($('training-notice').textContent,/Update cap reached/);
@@ -202,7 +208,7 @@ $('local').click();const failedGPU=JSON.parse(storage.get('tetris-ppo-v2'));asse
 console.log('Exact standalone HTML integration passed: '+(blocked?'restricted Web Serial does not block startup or training':'gameplay, mock serial action, pause, timeout and reconnect')+', reward editor, PPO update and checkpoint.');
 
 // V12 plateau stop must not be reported as target mastery or overwrite its save.
-$('auto-advance').checked=false;storage.set('tetris-ppo-v2',JSON.stringify(sample));$('restore').click();
+$('auto-advance').checked=false;storage.set('tetris-ppo-v2',JSON.stringify(weak));$('restore').click();
 $('training-mode').value='target';$('target-success').value='100';$('target-piece').value='100';$('target-confirmations').value='10';$('target-cap').value='0';$('training-mode').onchange();
 $('plateau-patience').value='1';$('plateau-patience').onchange();$('lr').value='0.000000000001';$('rollout-size').value='64';$('minibatch-size').value='32';
 await $('train').click();assert.match($('training-notice').textContent,/Plateau stop/);
@@ -213,10 +219,14 @@ console.log('V12 plateau save/restore and fixed-point evaluation UI passed');
 if(process.env.CHECKPOINT_PATH){
   const repaired=JSON.parse(readFileSync(process.env.CHECKPOINT_PATH,'utf8'));
   storage.set('tetris-ppo-v2',JSON.stringify(repaired));$('restore').click();
-  assert.match($('progress').textContent,/655,?131 PPO updates/);
-  assert.match($('target-progress').textContent,/98% \/ 95% target/);
-  $('evaluate').click();assert.match($('target-progress').textContent,/98% \/ 95% target/);
-  $('qtest').click();assert.match($('qresult').textContent,/95.1%, Q8.8 95.0%/);
-  $('local').click();assert.deepEqual(JSON.parse(storage.get('tetris-ppo-v2')).network,repaired.network);
-  console.log('Delivered repaired 16x16 checkpoint opened and independently evaluated successfully');
+  assert.match($('target-progress').textContent,/TARGET REACHED/);
+  assert.match($('mastery-status').textContent,/3\/3 independent frozen-policy batches passed/);
+  assert.match($('checkpoint-notice').textContent,/target reached/);
+  $('verify-target').click();assert.match($('training-notice').textContent,/3\/3 independent batches passed/);
+  const verified=JSON.parse(storage.get('tetris-ppo-target-v10'));
+  assert.equal(verified.updates,repaired.updates);assert.deepEqual(verified.network,repaired.network);
+  assert.equal(verified.targetVerification.batches.reduce((sum,b)=>sum+b.trials,0),2100);
+  await $('train').click();assert.match($('training-notice').textContent,/0 additional PPO updates/);
+  assert.deepEqual(JSON.parse(storage.get('tetris-ppo-target-v10')).network,repaired.network);
+  console.log('V13 delivered Stage 3D checkpoint achieves 3/3 with zero PPO updates, through exact standalone HTML.');
 }

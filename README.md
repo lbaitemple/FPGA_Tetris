@@ -1,14 +1,22 @@
-# FPGA Tetris PPO Lab V12 — Standalone HTML & USB-UART
+# FPGA Tetris PPO Lab V13 — Standalone HTML & USB-UART
 
 ## Quick start
 
-V12 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V12 HTML is identical to the `index.html` in the ZIP.
+V13 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V13 HTML is identical to the `index.html` in the ZIP.
 
 For FPGA communication, use desktop Chrome/Edge at an HTTPS or localhost URL. Run `python3 -m http.server 8000` from this directory and open http://localhost:8000/, or upload `index.html` to your GitHub Pages repository root. Chrome may restrict USB-UART access in certain contexts. Unsupported/blocked Web Serial does not stop the rest of the application from loading.
 
-The top header displays **V12**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V12" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
+The top header displays **V13**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V13" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
 
 Source files are included for educational development. To make changes, edit `template.html`, `style.css`, or the JavaScript modules and run `npm run build` using Node 20 or later. This creates the complete standalone `index.html`. You only need that one generated file for GitHub Pages; separate sources are optional.
+
+## V13: verify the target without retraining a successful actor
+
+- V12 counted confirmations across distinct PPO updates. Consequently, a successful actor could regress before obtaining three confirmations. V13 **replaces that rule** with verification of one unchanged actor on distinct reproducible seed cohorts. The old 100-trial fixed chart remains a progress monitor, not the acceptance test.
+- Each confirmation uses 100 trials per active shape in Stage 3A–3D (three Stage 3D batches = 2,100 trials). Stage 1/2 evaluate their single assigned shape; legacy mixed uses its existing random-piece environment. Distinct seed cohorts are scrambled before feeding the game RNG. Every batch must reach the requested overall and per-piece percentages. No optimizer step occurs between checks. The first failed batch ends an automatic verification attempt; the explicit Verify target button evaluates and reports all batches. The 100-trial monitor is not a gate.
+- Load a v2 checkpoint with target mode: V13 independently re-verifies its actual weights, ignoring an imported confirmation count. Click **Verify target (no training)** to repeat all batches and save a target checkpoint if successful. Start PPO training checks the loaded actor before allocating a GPU or performing any update; if already verified, it stops at zero additional updates. The result is invalidated when actor weights, training settings or target settings change. Explicit verification never advances the stage; Start PPO honors the optional auto-select setting.
+- Three confirmations are different deterministic test batches, not three copies of a fixed chart score and not three PPO updates. The app shows each batch's success count, overall rate and weakest piece. These tests assess prepared one-line placements only; they are not evidence of mastery on an empty board. Quantized inference remains a separate reference simulation, not a measurement on the FPGA.
+- Existing v2 checkpoint, WebGPU, UART and actor export formats remain compatible. An upgraded actor size still requires corresponding FPGA weight storage and datapath.
 
 ## V12: adaptive curriculum and plateau recovery
 - Load your existing V11 checkpoint. Keep the architecture unchanged unless your FPGA implementation supports a new size.
@@ -40,7 +48,7 @@ No external models, libraries, CDN or Python installation is required. The stand
 ### Tests and limitations
 `npm test` runs engine, UART, parallel-rollout action accounting, CPU-reference WebGPU *host* orchestration and checkpoint packing, and standalone mocked-DOM integration tests. The host mock does NOT compile or execute WGSL on hardware. This development environment has no usable native WebGPU adapter/browser binary, so the real GPU path and actual M3 Max speedup have not been verified here. Use the on-device parity button before starting GPU training. Optional real browser test: install Playwright and run `CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" HEADLESS=0 node webgpu-browser.test.cjs` on Mac; it tests actual shader execution, optimizer and batched inference. Browser availability and adapter support depend on the local system. No speed-up or learning-convergence claim is made.
 
-## V10: train until a configurable success target
+## V10: train until a configurable success target (historical; V13 replaces the confirmation rule)
 1. Load your saved V9 JSON checkpoint (or Restore browser checkpoint on the same origin). Do not build a new network.
 2. In **PPO Training Controls → Training target**, change **Run mode** to **Train until target**. Default overall target = 90%, each-piece minimum = 90%, consecutive greedy evaluations = 2, maximum additional updates = 0 (no cap).
 3. Click Start PPO training. The greedy actor is evaluated immediately, every 25 PPO updates, and at run end. The run stops only when the current policy has met the configured criteria for the selected number of distinct evaluations. Setting confirmations to 1 stops on the first successful evaluation. Repeated evaluation of the same update does not count twice. Set each-piece minimum to 0 to consider only overall clear rate.

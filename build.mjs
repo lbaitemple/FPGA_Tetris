@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {Script} from 'node:vm';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const modules=[
-  ['game','game.js',['OBS','ACTIONS','STAY','TICK','TRAIN_STEPS','keys','defaults','OBS_NAMES','OBS_MAX','rawObs','uartObs','obs','create','step','draw','stats','landingPotential','seeded','evaluate','trainingStart','practicePotential','evaluatePractice','PIECE_NAMES','STAGES','STAGE_ORDER','newStage','mastery','demonstrationAction','demonstrationActions','sampleDemonstration']],
+  ['game','game.js',['OBS','ACTIONS','STAY','TICK','TRAIN_STEPS','keys','defaults','OBS_NAMES','OBS_MAX','rawObs','uartObs','obs','create','step','draw','stats','landingPotential','seeded','evaluate','trainingStart','practicePotential','evaluatePractice','PIECE_NAMES','STAGES','STAGE_ORDER','newStage','mastery','masteryValidation','demonstrationAction','demonstrationActions','sampleDemonstration']],
   ['ppo','ppo.js',['Net','gae','exportQ','quantizedActor','actorQuantizationInfo','temperActor']],
   ['uart','serial.js',['SERIAL','TIMEOUT_MS','encodeObservations','SerialController']],
   ['trainer','trainer.js',['ROLLOUT','trainUpdate','newTrainingEnvs','makeDemonstrations','imitationEpoch','DEFAULT_COMPUTE','validCompute','newRolloutPool','collectParallelRollout','trainBatchUpdate','pieceSampling','evaluationScore','weightedDemoBank','repairEpoch','makeRepairBank']],

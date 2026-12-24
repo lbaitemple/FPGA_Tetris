@@ -37,3 +37,15 @@ const balanced={cleared:87,trials:100,byPiece:[18,18,17,0,0,17,17].map((cleared,
 const qn=new Net(33,[4,4],5);qn.W.at(-1)[0]=300;assert.equal(actorQuantizationInfo(qn).clipped,1);const input=g.obs(g.create());const a=qn.greedy(input);assert(temperActor(qn)<1);assert.equal(qn.greedy(input),a);assert.equal(actorQuantizationInfo(qn).clipped,0);assert(quantizedActor(qn).greedy(input)>=0);
 const bank=[];for(let i=0;i<100;i++){let d;while(!d)d=g.sampleDemonstration('iotjl',rng,g.STAGES.iotjl.pieces[i%5]);bank.push(d)}assert(weightedDemoBank(bank,probs,1000).filter(d=>d.type===6).length>300);assert(Number.isFinite(repairEpoch(qn,bank,probs,128,.0001)));
 console.log('Adaptive sampling, worst-piece checkpoint ranking, targeted repair and Q8.8 reference verified');
+
+// V13 independent frozen-policy verification (no update and no training counter).
+const v13Frozen=new Net(33,[4,4],5),v13Before=JSON.stringify(v13Frozen.toJSON());
+const v13Target={overall:100,perPiece:100,confirmations:3};
+const v13Result=g.masteryValidation(v13Frozen,'all',g.defaults,5,v13Target);
+assert.equal(v13Result.batches.length,3);
+assert.equal(new Set(v13Result.batches.map(r=>r.seedOffset)).size,3);
+for(const batch of v13Result.batches){assert.equal(batch.trials,700);assert(batch.byPiece.every(r=>r.trials===100))}
+assert.equal(JSON.stringify(v13Frozen.toJSON()),v13Before);assert.equal(v13Result.mastered,v13Result.batches.every(r=>r.passed));
+const v13Stop=g.masteryValidation(v13Frozen,'all',g.defaults,5,v13Target,false);
+assert.equal(v13Stop.batches.length,1);assert.equal(v13Stop.mastered,false);
+console.log('V13 frozen actor, balanced validation cohorts and fail-fast verified');
