@@ -1,8 +1,8 @@
 export const OBS=33,ACTIONS=['LEFT','RIGHT','ROTATE LEFT','ROTATE RIGHT','STAY'],STAY=4,TICK=100,TRAIN_STEPS=500;export const keys={ArrowLeft:0,ArrowRight:1,z:2,x:3,ArrowUp:3};const shapes=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,1,0],[0,1,1]],[[0,1,1],[1,1,0]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]]];
 export const defaults={line:5,hole:0.5,height:0.15,over:10,survive:0.01};
-function piece(e){if(!e.bag.length){e.bag=[0,1,2,3,4,5,6];for(let i=6;i>0;i--){let j=Math.floor(e.rng()*(i+1));[e.bag[i],e.bag[j]]=[e.bag[j],e.bag[i]]}}let type=e.bag.pop();return {type,rot:0,m:shapes[type].map(r=>r.slice()),x:3,y:0}}
-export function create(rng=Math.random){let e={rng,board:Array.from({length:20},()=>Array(10).fill(0)),bag:[],lines:0,placed:0,lastClear:0,t:0,done:false};e.p=piece(e);return e}
-function valid(b,p){return p.m.every((r,y)=>r.every((v,x)=>!v||(p.x+x>=0&&p.x+x<10&&p.y+y<20&&(p.y+y<0||!b[p.y+y][p.x+x]))))}
+function piece(e){if(!e.bag.length){e.bag=(e.allowedPieces??[0,1,2,3,4,5,6]).slice();for(let i=e.bag.length-1;i>0;i--){let j=Math.floor(e.rng()*(i+1));[e.bag[i],e.bag[j]]=[e.bag[j],e.bag[i]]}}let type=e.bag.pop();return {type,rot:0,m:shapes[type].map(r=>r.slice()),x:3,y:0}}
+export function create(rng=Math.random,allowedPieces=null){let e={rng,allowedPieces,board:Array.from({length:20},()=>Array(10).fill(0)),bag:[],lines:0,placed:0,lastClear:0,t:0,done:false};e.p=piece(e);return e}
+export function valid(b,p){return p.m.every((r,y)=>r.every((v,x)=>!v||(p.x+x>=0&&p.x+x<10&&p.y+y<20&&(p.y+y<0||!b[p.y+y][p.x+x]))))}
 function rotate(m,clockwise){let n=m[0].map((_,i)=>m.map(r=>r[i]));return clockwise?n.map(r=>r.reverse()):n.reverse()}
 function features(e){let heights=Array(10).fill(0),holes=Array(10).fill(0);for(let x=0;x<10;x++){let seen=false;for(let y=0;y<20;y++){if(e.board[y][x]){if(!seen)heights[x]=20-y;seen=true}else if(seen)holes[x]++}}return {heights,holes}}
 // Preserve the V2 observation order and normalization for existing checkpoints.
@@ -27,10 +27,10 @@ export function landingPotential(e,w=defaults){
   return Math.max(-10,Math.min(10,cleared*cleared*w.line-w.hole*(sum(next.holes)-sum(old.holes))-w.height*(sum(next.heights)-sum(old.heights))-.15*(rough(next.heights)-rough(old.heights))));
 }
 export function seeded(seed){let s=seed>>>0;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}}
-export function evaluate(net,w=defaults,gravity=5,seeds=[1001,2027,9001],limit=1500){
+export function evaluate(net,w=defaults,gravity=5,seeds=[1001,2027,9001],limit=1500,allowedPieces=null){
   let reward=0,lines=0,ticks=0,finished=0;
   for(const seed of seeds){
-    let e=create(seeded(seed));
+    let e=create(seeded(seed),allowedPieces);
     for(let i=0;i<limit&&!e.done;i++){const t=step(e,net.greedy(obs(e)),w,gravity);e=t.env;reward+=t.reward;ticks++}
     lines+=e.lines;finished+=+e.done;
   }
@@ -216,7 +216,7 @@ export function neuralPlacementController(actor){
   }previousT=e.t;if(!target)return STAY;return queueToTarget(e,target.x,target.rot)??STAY;
  };
 }
-function reachableTargets(e){const queue=[e.p],seen=new Set([e.p.x+10*e.p.rot]);for(let i=0;i<queue.length;i++)for(let a=0;a<4;a++){let p={...queue[i]};if(a===0)p.x--;if(a===1)p.x++;if(a>=2){p.m=rotate(p.m,a===3);p.rot=(p.rot+(a===3?1:3))%4}const k=p.x+10*p.rot;if(!valid(e.board,p)||seen.has(k))continue;seen.add(k);queue.push(p)}return queue}
+export function reachableTargets(e){const queue=[e.p],seen=new Set([e.p.x+10*e.p.rot]);for(let i=0;i<queue.length;i++)for(let a=0;a<4;a++){let p={...queue[i]};if(a===0)p.x--;if(a===1)p.x++;if(a>=2){p.m=rotate(p.m,a===3);p.rot=(p.rot+(a===3?1:3))%4}const k=p.x+10*p.rot;if(!valid(e.board,p)||seen.has(k))continue;seen.add(k);queue.push(p)}return queue}
 export function evaluatePlanner(actor,w=defaults,gravity=5,seeds=FULL_SEEDS,maxPieces=80){
  const games=[];for(const seed of seeds){let e=create(seeded(seed)),control=neuralPlacementController(actor);while(!e.done&&e.placed<maxPieces&&e.t<18000)e=step(e,control(e),w,gravity).env;games.push({seed,lines:e.lines,placed:e.placed})}
  return {games,avgLines:games.reduce((s,g)=>s+g.lines,0)/games.length,successes:games.filter(g=>g.lines>0).length,avgPieces:games.reduce((s,g)=>s+g.placed,0)/games.length};
@@ -233,22 +233,22 @@ export function placementController(){
     plan=placementPlan(e);return plan.action;
   };
 }
-function queueToTarget(e,x,rot){
+export function queueToTarget(e,x,rot){
   const q=[{p:e.p,first:STAY}],seen=new Set([e.p.x+10*e.p.rot]);
   for(let i=0;i<q.length;i++){const n=q[i];if(n.p.x===x&&n.p.rot===rot)return n.first;
     for(let a=0;a<4;a++){const p={...n.p};if(a===0)p.x--;if(a===1)p.x++;if(a>=2){p.m=rotate(p.m,a===3);p.rot=(p.rot+(a===3?1:3))%4}const k=p.x+10*p.rot;if(!valid(e.board,p)||seen.has(k))continue;seen.add(k);q.push({p,first:i?n.first:a})}}
   return null;
 }
 export const FULL_SEEDS=[68103,83629,95531,105037,128983,169783,221251,311123,430039,560099,680117,790211,890321,910447,1010501,1250841,1389011,1500163,1650301,1788239];
-export function evaluateFull(actor,w=defaults,gravity=5,seeds=FULL_SEEDS,maxPieces=80,maxTicks=18000,teacher=false){
- const games=[];for(const seed of seeds){let e=create(seeded(seed)),reward=0,controller=teacher?placementController():null;while(!e.done&&e.placed<maxPieces&&e.t<maxTicks){const r=step(e,teacher?controller(e):actor.greedy(obs(e)),w,gravity);e=r.env;reward+=r.reward}games.push({seed,lines:e.lines,placed:e.placed,ticks:e.t,done:e.done,reward})}
+export function evaluateFull(actor,w=defaults,gravity=5,seeds=FULL_SEEDS,maxPieces=80,maxTicks=18000,teacher=false,allowedPieces=null){
+ const games=[];for(const seed of seeds){let e=create(seeded(seed),allowedPieces),reward=0,controller=teacher?placementController():null;while(!e.done&&e.placed<maxPieces&&e.t<maxTicks){const r=step(e,teacher?controller(e):actor.greedy(obs(e)),w,gravity);e=r.env;reward+=r.reward}games.push({seed,lines:e.lines,placed:e.placed,ticks:e.t,done:e.done,reward})}
  const avg=k=>games.reduce((s,g)=>s+g[k],0)/games.length;
  return {games,avgLines:avg('lines'),avgPieces:avg('placed'),successes:games.filter(g=>g.lines>0).length,minLines:Math.min(...games.map(g=>g.lines)),maxLines:Math.max(...games.map(g=>g.lines)),maxPieces,gravity};
 }
 // Demonstration labels come from normal boards, never pre-filled rows.
-export function normalDemonstrations(actor=null,gravity=5,seed=610257,count=7000){
+export function normalDemonstrations(actor=null,gravity=5,seed=610257,count=7000,allowedPieces=null){
  const rng=seeded(seed),data=[];let n=0;
- while(data.length<count&&n<24){let e=create(seeded(seed+1571*n)),teach=placementController();n++;
+ while(data.length<count&&n<24){let e=create(seeded(seed+1571*n),allowedPieces),teach=placementController();n++;
   while(!e.done&&e.placed<65&&e.t<18000&&data.length<count){const a=teach(e),x=obs(e);if(a!==STAY||rng()<.13)data.push({x,a,type:e.p.type});const move=actor&&n%2===0&&rng()<.50?actor.greedy(x):a;e=step(e,move,defaults,gravity).env}
  }return data;
 }
@@ -261,7 +261,7 @@ function plannerPolicy(net,e){
  for(const a of legal){p[a]=Math.exp(logits[a]-m);sum+=p[a]}for(const a of legal)p[a]/=sum;
  return {x,z,legal,p};
 }
-function placeAction(e,a,w,gravity){
+export function placeAction(e,a,w,gravity){
  const x=a%10,rot=Math.floor(a/10);let reward=0;
  while(!e.done){const move=queueToTarget(e,x,rot)??STAY,t=step(e,move,w,gravity);e=t.env;reward+=t.reward;if(t.locked||t.done)return {env:e,reward,done:t.done};}
  return {env:e,reward,done:true};

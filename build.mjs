@@ -40,7 +40,7 @@ const {Net,gae,exportQ,quantizedActor,actorQuantizationInfo,temperActor}=ppo;
 const {SerialController}=uart;
 const {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch,DEFAULT_COMPUTE,validCompute,newRolloutPool,trainBatchUpdate,pieceSampling,evaluationScore,weightedDemoBank,repairEpoch,makeRepairBank}=trainer;
 const {WebGPUPPO}=webgpu;
-const PLANNER_CHECKPOINT=${JSON.stringify(JSON.parse(read("planner-checkpoint.json")))};\nconst PLANNER_COMPACT=${JSON.stringify(JSON.parse(read("planner-compact.json")))};\nconst FULL_CHECKPOINT=${JSON.stringify(JSON.parse(read("full-checkpoint.json")))};\nconst REFERENCE_CHECKPOINT=${JSON.stringify(JSON.parse(read("reference-checkpoint.json")))};\n${app}
+const PLANNER_CHECKPOINT=${JSON.stringify(JSON.parse(read("planner-checkpoint.json")))};\nconst PLANNER_COMPACT=${JSON.stringify(JSON.parse(read("planner-compact.json")))};\nconst STUDENT_SQUARE=${JSON.stringify(JSON.parse(read("student-square.json")))};\nconst STUDENT_IO=${JSON.stringify(JSON.parse(read("student-io.json")))};\nconst FULL_CHECKPOINT=${JSON.stringify(JSON.parse(read("full-checkpoint.json")))};\nconst REFERENCE_CHECKPOINT=${JSON.stringify(JSON.parse(read("reference-checkpoint.json")))};\n${app}
 window.__tetrisReady=true;
 }catch(error){
   window.__tetrisBootError(error && error.message ? error.message : String(error));

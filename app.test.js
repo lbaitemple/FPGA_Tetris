@@ -42,6 +42,22 @@ scripts.forEach((script,i)=>new Script(script,{filename:'index-inline-'+i+'.js'}
 assert.equal(window.__tetrisReady,true,$('boot-status').textContent);
 assert.equal($('boot-status').hidden,true);
 
+// V17 default is a genuine empty-board I+O student. Legacy full game still works.
+assert.match($('reference-source').textContent,/Curriculum Stage B/);
+assert.equal($('normal-piece-set').value,'io');
+assert(Number($('full-mean').textContent)>10);
+assert.equal($('full-success').textContent,'20/20');
+$('qtest').click();assert.match($('qresult').textContent,/I \+ O.*Q8.8/);
+$('student-o').click();assert.equal($('normal-piece-set').value,'o');
+assert.equal(Number($('full-mean').textContent),32);
+$('student-play').click();for(let i=0;i<600;i++)tick();assert(Number($('lines').textContent)>0);
+$('pause').click();$('tabs').querySelector('[data-tab=rl]').click();
+$('student-io').click();$('updates').value='1';$('rollout-size').value='128';$('parallel-envs').value='1';$('minibatch-size').value='32';
+await $('student-train').click();assert.match($('progress').textContent,/1 PPO updates/);
+assert.match($('applied-stage').textContent,/I \+ O/);
+assert.match($('training-notice').textContent,/Run recorded 1 additional PPO updates/);
+console.log('V17 empty-board student UI, row clear, Q8.8 and restricted PPO start passed');
+$('full-load').click();
 // Verify V15 starts with a normal-game actor, not the one-row practice model.
 assert.match($('reference-source').textContent,/Normal-game starter actor/);
 assert.match($('full-success').textContent,/^[0-9]+\/20$/);

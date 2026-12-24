@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V16</title><!-- INLINE_STYLES --></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V16</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V16… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V17</title><!-- INLINE_STYLES --></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V17</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V17… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
 <div class="layout play-layout">
   <div>
     <div class="panel game-panel">
@@ -17,7 +17,7 @@
   </div>
   <aside>
     <div class="panel"><h3>Falling piece controller</h3>
-      <label for="mode">Control mode</label><select id="mode"><option value="manual">Human / keyboard</option><option value="ai">Browser neural actor</option><option value="planner">Neural placement planner (40 outputs)</option><option value="teacher">Placement-search baseline (not RL)</option><option value="fpga">DE10-Lite / USB-UART</option></select>
+      <label for="game-piece-set">Piece set</label><select id="game-piece-set"><option value="all">All seven shapes</option><option value="o">O only · square</option><option value="io">I + O</option><option value="iot">I + O + T</option></select><label for="mode">Control mode</label><select id="mode"><option value="manual">Human / keyboard</option><option value="ai">Browser neural actor</option><option value="planner">Neural placement planner (40 outputs)</option><option value="teacher">Placement-search baseline (not RL)</option><option value="fpga">DE10-Lite / USB-UART</option></select>
       <p id="mode-help" class="muted">Use the arrow keys to move and Z/X to rotate.</p>
       <p id="serial-status" role="status" class="serial-state" data-state="disconnected">Serial disconnected</p>
       <div class="serial-buttons"><button id="connect">Connect serial</button><button id="disconnect" disabled>Disconnect</button></div>
@@ -33,6 +33,16 @@
     <div><h2>RL Training</h2><p id="arch">Actor: 33 → 16 → 16 → 5 | Critic: shared trunk → 1 | Actor parameters: 901</p></div>
     <p id="notice" role="status" aria-live="polite" class="notice">Ready to configure PPO.</p>
   </div>
+<section class="panel settings-panel" aria-labelledby="student-title">
+<h3 id="student-title">Recommended · simple five-action curriculum</h3>
+<p class="small">All games start empty; rows are actually cleared. These warm-start actors were trained with teacher demonstrations, not PPO. Switch piece sets gradually. The original 33 UART inputs and five actions are unchanged.</p>
+<div class="form-grid"><label>Training piece set<select id="normal-piece-set"><option value="o">Stage A · O only</option><option value="io">Stage B · I + O</option><option value="iot">Stage C · I + O + T</option><option value="all">All seven · advanced</option></select></label></div>
+<div class="button-row"><button id="student-o">Load Stage A actor (32 × 32)</button><button id="student-io" class="primary">Load Stage B actor (32 × 32)</button><button id="student-play">Play fast actor demo</button></div>
+<p id="student-status" class="setting-status">Choose a starter. Additional PPO uses the selected piece set; change it only between runs. Save a checkpoint before replacing the actor.</p>
+<div class="button-row"><button id="student-train" class="primary">Train current actor · PPO</button><button id="student-eval">Evaluate current actor</button><button id="student-pause">Pause</button><button id="student-save">Save checkpoint</button></div>
+<p class="small">Default training run is 10 updates; modify the PPO settings below. The fast demo starts empty and stops at 80 pieces or game over; ordinary Game start runs at normal speed. Performance uses actual mean rows and games clearing ≥1 row. For O/I curricula, the best measured actor is retained if a PPO run gets worse. The 40-output planner and old pre-filled practice stages are optional.</p>
+</section>
+<details class="panel" id="legacy-planner"><summary>Optional 40-output planner (separate interface)</summary>
   <section class="panel settings-panel reference-panel" aria-labelledby="planner-title">
 <h3 id="planner-title">Recommended · placement-level PPO (40 outputs)</h3>
 <p class="small">A separate neural network selects one of 40 column/rotation destinations per falling piece. A legal-movement FSM executes that choice with the five existing moves. No search score or teacher is used during neural gameplay. The old 33-input / five-action interface remains independent for FPGA.</p>
@@ -47,7 +57,7 @@
 <div class="monitor-metrics"><div><span>Attempted PPO updates</span><strong id="planner-attempted">—</strong></div><div><span>Retained PPO updates</span><strong id="planner-retained">—</strong></div><div><span>Latest rollout reward</span><strong id="planner-reward">—</strong></div><div><span>Rows in latest rollout</span><strong id="planner-rollout-lines">—</strong></div></div>
 <h4>Placement PPO reward · 128 piece decisions/update</h4><canvas id="planner-chart" width="700" height="250" aria-label="Placement PPO rollout rewards"></canvas><p class="small">Tracks every attempted optimizer update, even if the session-best network is restored. The retained model count can stay unchanged. A target run checks the 20-game benchmark before training, every five updates, and at the end.</p><p id="planner-qresult" class="small"></p>
 <p class="small">The 128 × 128 reference is supervised placement-score pretraining. The default 64 × 64 planner retains 55 PPO updates after supervised initialization. PPO fine-tunes whole-piece decisions using actual row rewards, masked illegal destinations, and CPU Adam/GAE; the best development-set model is kept. A planner export has 40 outputs and requires a different FPGA decision/FSM interface.</p>
-</section>
+</section></details>
 <section class="panel settings-panel reference-panel" aria-labelledby="full-title">
 <h3 id="full-title">Original movement-level actor · 5 outputs</h3>
 <p class="small">20 fixed empty-board games, up to 80 locked pieces per game, at 500 ms/row by default. Count actual cleared rows, not practice successes. The search baseline is a separate hand-coded controller, not the actor.</p>
@@ -125,7 +135,7 @@
       <div class="button-row"><button id="save">Save checkpoint</button><button id="local">Save in browser</button><button id="restore">Restore browser checkpoint</button><button id="restore-target">Restore target checkpoint</button><button id="restore-plateau">Restore plateau checkpoint</button></div>
       <label for="load">Load checkpoint<input id="load" type="file" accept=".json"></label>
       <div class="button-row"><button id="export">Export float actor</button><button id="qexport">Export Q8.8 actor</button></div>
-      <p id="quant-status" class="small"></p><button id="qtest">Evaluate float vs Q8.8 on 1,000 fresh trials</button><p id="qresult" class="small"></p><p class="small">Software fixed-point reference: rounded Q8.8 inputs, integer MAC, arithmetic shift by 8, ReLU and signed 16-bit saturation. Verify your FPGA RTL matches; this is not a hardware test.</p><p id="checkpoint-notice" class="setting-status" aria-live="polite"></p><p class="small">Save the actor/critic, applied rewards, architecture, and training history for continued training.</p>
+      <p id="quant-status" class="small"></p><button id="qtest">Evaluate float vs Q8.8</button><p id="qresult" class="small"></p><p class="small">Software fixed-point reference: rounded Q8.8 inputs, integer MAC, arithmetic shift by 8, ReLU and signed 16-bit saturation. Verify your FPGA RTL matches; this is not a hardware test.</p><p id="checkpoint-notice" class="setting-status" aria-live="polite"></p><p class="small">Save the actor/critic, applied rewards, architecture, and training history for continued training.</p>
     </section>
   </div>
   <section class="panel"><h3>Movement-level training throughput</h3><div class="monitor-metrics perf-grid">

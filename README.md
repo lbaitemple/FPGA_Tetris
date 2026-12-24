@@ -1,55 +1,31 @@
-# FPGA Falling-Block PPO Lab V16 — normal-game training fix
+# FPGA Falling-Block PPO Lab V17 — five-action empty-board curriculum
 
-## V16 changes
+Start with the standalone `index.html` in Chrome/Edge. For USB UART or WebGPU, use HTTPS (GitHub Pages) or localhost. No separate server dependencies are needed for CPU training.
 
-- Fixed the normal-game start refusal: target mode now supports 0% practice, using actual mean rows per game and the fraction of games clearing at least one row in 20 seeded normal games (80-piece cap). Practice targets remain separate.
-- The recommended placement learner and original movement learner have distinct start buttons, counters and reward histories. Placement PPO supports fixed updates or train until target. It checks the actual normal-game benchmark before training, every five updates and at run end; movement PPO checks every 25 updates and at run end.
-- A target already satisfied stops without additional updates. A cap of 0 means no limit. Pause remains available. The placement learner shows attempted updates separately from retained updates because development-set best-weight restoration can reject a new candidate. A target-confirmed candidate is kept.
-- Regression tests on the actual bundled HTML advanced movement training from 10 to 12 updates at 0% practice and executed three placement optimizer updates with recorded rewards. The included pretrained models are unchanged; the tests do not alter the shipped checkpoints. Real Mac WebGPU and FPGA RTL are not tested.
+## Recommended workflow
 
-## Start here
+1. The default actor is Stage B, I + O, a 33 → 32 → 32 → 5 movement policy. Click **Play fast actor demo** to see actual empty-board row clearing. The demo stops at 80 pieces or game over. For ordinary speed use Game → Start game.
+2. Click **Load Stage A actor** (O only) or **Load Stage B actor** (I + O) to return to an embedded, validated warm-start. Both have zero retained PPO updates and were trained by imitation of a placement-search teacher on genuine empty-board games, including diverse valid positions and orientations. No teacher or search is used by the five-action actor at inference.
+3. **Train current actor · PPO** runs the original PPO actor/critic code, now with the selected shape distribution. The fixed default is 10 updates. Update count, target, optimizer backend, reward weights, hidden layers and checkpoints are configurable below. If a restricted curriculum PPO run degrades its fixed benchmark, the best measured weights are restored; counters and reward history still count attempted optimizer updates. An already met target stops with no additional updates; fixed mode runs the requested count.
+4. Change Training piece set to I + O + T only after saving Stage B. This changes only the falling piece distribution, not the wire protocol or board; trained weights remain, optimizer and reward comparison reset. **I + O + T and all-seven mastery are not established.** The earlier advanced one-line curriculum and the independent 40-output planner remain available but are not necessary for Stages A/B.
+5. The Game tab offers human, browser actor and DE10-Lite serial modes. Its piece selector follows the applied actor checkpoint and may be changed before starting. Manual/FPGA use ordinary timing, not the accelerated demo. Serial sends exactly 33 decimal observation bytes and receives a single 0–4 action digit + LF. 115200 baud, 8-N-1. No protocol change.
+6. For export use **Export Q8.8 actor** in Checkpoints. Actor architecture excludes the training critic output. The application supports earlier V16 checkpoints (no piece-set field means all seven). V17 checkpoints store allowedPieces and use it for evaluation and PPO. V16 does not understand these curricula.
 
-Open the self-contained index.html. On the RL Training tab, click **Play neural planner · fast demo**. The default planner selects a placement once per piece and runs actual falling-block game physics. The demo uses a fixed seed and executes up to 30 ordinary actions per frame. It stops at 80 pieces or game over, starting from a genuinely empty board. The planner does not use a search-score fallback. Normal speed is available through the game control dropdown.
+## Benchmark (20 previously unused FULL_SEEDS games; 80 pieces maximum; 500ms/row)
 
-The previous Stage 3D reference solved pre-filled one-line exercises but failed to build rows in normal games. V15 separates line clearing, full-game gameplay, and practice success.
+| Embedded five-output actor | Float rows/game | Float games clearing a row | Q8.8 rows/game | Q8.8 clear rate |
+|---|---:|---:|---:|---:|
+| Stage A (O only) | 32.00 | 20/20 | 32.00 | 20/20 |
+| Stage B (I + O) | 23.90 | 20/20 | 23.90 | 20/20 |
 
-## Independent benchmark, 500 ms/row, 80-piece cap
+Stage A has no shape-sequence variability. Stage B uses shuffled I/O bags. The separate development cohort of 20 seeds gave Stage B 25.35 rows/game. These are restricted-piece games, not performance on all seven. Actual row removal also passes the 1/2/3/4-row lock tests. No real FPGA RTL or Mac WebGPU hardware was tested. CPU and mocked WebGPU/serial tests are included.
 
-20 seeded normal games per model, empty boards only.
+## Reproduction
 
-| Controller | Mean lines | Games clearing a row | Method |
-|--|--:|--:|--|
-| V14 practice reference | 0 in initial five normal-game trials | 0/5 | Practice policy |
-| V15 64×64 direct actor (5 actions) | 0.35 | 6/20 | Demonstrations + 10 retained PPO updates |
-| V15 64×64 planner, before PPO | 17.15 | 20/20 | Supervised score regression |
-| V15 64×64 planner, default | 18.95 | 20/20 | Supervised pretraining + 55 retained placement PPO updates |
-| V15 128×128 planner | 22.35 | 20/20 | Supervised score regression |
-| Hand-coded placement search | 28.20 | 20/20 | Diagnostic baseline, not RL |
+- `node build.mjs` regenerates the standalone HTML; `npm test` runs the engine, PPO, serial, WebGPU orchestration and bundled integration tests.
+- `node collect-curriculum-demos.mjs onlyO.bin 1 25 374011` and `node collect-curriculum-demos.mjs IO.bin 0,1 150 374011` collect new data (intermediate datasets intentionally excluded).
+- `python train-curriculum.py onlyO.bin student-square.json 32,32 30 "" 1` and `python train-curriculum.py IO.bin student-io.json 32,32 50 "" 0,1` reproduce CPU NumPy behavioral cloning. Training is not PPO; use the PPO script or browser for reinforcement learning.
+- `node curriculum-ppo.mjs student-io.json candidate.json 20` runs genuine PPO and selects the best development benchmark. Save different filenames to preserve embedded reference weights.
+- `README_V14_LEGACY.md` documents the optional historical controls. Old build instructions are superseded here.
 
-A separate test of 20 disjoint seeds produced 20.10 lines/game for the default 64×64 planner and 24.90 for 128×128, with all 20 games clearing a row for both networks. Software Q8.8 evaluation of the compact PPO planner: 18.10 rows/game, 20/20 games clear a row. These are finite-horizon benchmark results, not indefinite survival.
-
-## Physics diagnostic
-
-In Game, select **Prepare row-clear test**, then **Lock test piece**. A completed bottom row disappears on lock. Unit tests verify one, two, three and four rows, and correct downward shift of retained blocks. The diagnostic does not contribute to training. The row is not removed while the overlapping piece is still active; it clears on lock.
-
-## Two distinct neural interfaces
-
-* Existing original actor: 33 inputs → configurable hidden layers → 5 action logits. Existing FPGA serial, manual controls, Stage 1–3D training, direct actor export and WebGPU PPO are unchanged.
-* New planner: 33 observations → 64×64 or 128×128 → 40 destination scores, index = 10 × rotation + column. A geometric legality mask excludes unreachable destinations. A deterministic movement FSM sends the same five movement actions. No landing heuristic participates in neural inference. These 40 outputs require a new FPGA destination-selection and movement-FSM interface; they cannot be loaded into existing five-action RTL.
-* Search baseline: separate, openly labeled heuristic controller, not RL.
-
-## PPO and checkpoints
-
-Choose the default 64×64 PPO planner or 128×128 supervised reference, select a run mode, count or target, and learning rate, and click **Start placement PPO training · CPU**. Rollout: 128 whole-piece decisions across 8 normal-game lanes, per-lane GAE, masked categorical action probabilities, four clipped PPO epochs, CPU Adam. Reward comes from real game transitions and uses the editable reward weights. Before PPO, the networks learn placement scores from legal search demonstrations collected in normal games; the default compact model retains 55 PPO updates, selected on a separate development benchmark. Additional PPO may degrade a strong policy; the interface retains the best development weights, including the original if no gain. The separate fixed benchmark is refreshed at run end. Planner checkpoints and exports are independent of direct-actor checkpoints. Planner Q8.8 test is a software calculation, not RTL.
-
-For original five-action normal PPO, use **Set up normal-game PPO** and **Start movement PPO · 5 actions**. The preset sets 0% practice, full-game demonstration assistance and higher line/hole penalties. The optional stop target uses actual mean rows and the fraction of games that clear at least one row. In target mode, set a maximum additional update count (0 means unlimited); fixed mode uses the requested count. Normal-game targets work with 0% practice. The original actor remains substantially weaker than the new planner.
-
-## Build/reproduce
-
-- node build.mjs: regenerate standalone HTML.
-- npm test: test row physics, planner benchmarks and masked PPO updates, older PPO functions, simulated DOM/Web Serial and CPU-reference WebGPU orchestration.
-- collect-full-demos.mjs, train-full-demos.py and train-full-ppo.mjs: direct actor demonstrations and PPO.
-- collect-planner-scores.mjs, train-planner.py and train-planner-ppo.mjs: placement score pretraining and placement PPO. Python requires NumPy. See arguments in source; demonstration datasets are regenerated, not included.
-- Actual Mac GPU execution and FPGA RTL have not been tested. For serial use desktop Chrome/Edge in a secure context (HTTPS/localhost).
-- The supplied package embeds learned model weights. Public hosting makes them available publicly.
-- README_V14_LEGACY.md describes retained older features; the V16 startup workflow above supersedes it.
+A bounded offline Stage B PPO experiment ran 20 additional updates (2048 actions/update). Development means at updates 0/5/10/15/20 were 25.35/25.35/24.50/24.50/25.25. No strict improvement was observed, so the original supervised Stage B checkpoint is embedded, not the fine-tuned candidate.

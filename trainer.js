@@ -3,7 +3,7 @@ import * as game from './game.js';
 export const ROLLOUT=500,GAMMA=.995,LAMBDA=.97;
 export function trainingRollout(net,e,steps,practice,weights,gravity,guidance,stage="mixed"){
   const traj=[];let reward=0,lines=0,episodes=0,shaped=0,successes=0;
-  const start=()=>practice?game.trainingStart(1,Math.random,stage):game.create();
+  const start=()=>practice?game.trainingStart(1,Math.random,stage):game.create(Math.random,e.allowedPieces);
   const rotationAware=practice&&game.newStage(stage);
   const potential=s=>guidance*(game.landingPotential(s,weights)+(practice&&stage!=="mixed"?(rotationAware?12:4)*game.practicePotential(s):0));
   let phi=guidance?potential(e):0;
@@ -72,7 +72,7 @@ export function newRolloutPool(config,compute=DEFAULT_COMPUTE,sampling=null){
   const practiceCount=practiceSteps===0?0:normalSteps===0?n:Math.max(1,n-normalCount);
   function group(count,steps,practice){
     count=Math.min(count,steps);
-    return Array.from({length:count},(_,i)=>({practice,steps:Math.floor(steps/count)+(i<steps%count?1:0),env:practice?startPractice(config.stage,sampling):game.create()}));
+    return Array.from({length:count},(_,i)=>({practice,steps:Math.floor(steps/count)+(i<steps%count?1:0),env:practice?startPractice(config.stage,sampling):game.create(Math.random,config.allowedPieces??null)}));
   }
   return [...group(normalCount,normalSteps,false),...group(practiceCount,practiceSteps,true)];
 }
@@ -90,7 +90,7 @@ export async function collectParallelRollout(net,pool,weights,config,gpu=null,gp
     stats.reward+=t.reward;stats.shapedReward+=r;
     if(lane.practice){stats.practiceReward+=t.reward;stats.practiceLines+=t.env.lines-e.lines;stats.practiceSteps++;stats.practiceTrials+=+done;if(done&&t.env.lines>0)stats.practiceSuccesses++}
     else{stats.normalReward+=t.reward;stats.normalLines+=t.env.lines-e.lines;stats.normalSteps++;stats.episodes+=+done}
-    lane.traj.push({x,...act,r,done});lane.env=done?(lane.practice?startPractice(config.stage,sampling):game.create()):t.env;
+    lane.traj.push({x,...act,r,done});lane.env=done?(lane.practice?startPractice(config.stage,sampling):game.create(Math.random,config.allowedPieces??null)):t.env;
     lane.phi=done?(config.guidance?potential(lane,lane.env):0):next;
   }
   const maxSteps=Math.max(...lanes.map(l=>l.steps));
