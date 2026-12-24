@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Script} from 'node:vm';
+import {Net} from './ppo.js';
+import {defaults} from './game.js';
 const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 class Element {
   constructor(id=''){this.id=id;this.children=[];this.dataset={};this.value='';this.disabled=false;this.hidden=false;this.textContent='';this.classList={toggle(){}}}
@@ -40,6 +42,37 @@ scripts.forEach((script,i)=>new Script(script,{filename:'index-inline-'+i+'.js'}
 assert.equal(window.__tetrisReady,true,$('boot-status').textContent);
 assert.equal($('boot-status').hidden,true);
 
+// Verify the embedded actor in the exact packaged HTML before legacy smoke tests.
+assert.match($('reference-source').textContent,/32 → 32/);
+assert.match($('reference-identity').textContent,/MATCH.*LOCKED/);
+assert.match($('reference-result').textContent,/3\/3 PASSED/);
+assert.match($('reference-details').textContent,/695\/700.*I 97.0%/);
+assert.match($('reference-details').textContent,/697\/700.*I 98.0%/);
+assert.match($('reference-details').textContent,/699\/700.*I 99.0%/);
+const startupProgress=$('progress').textContent;
+assert.equal(storage.size,0,'startup must never overwrite browser checkpoints');
+await $('train').click();assert.equal($('progress').textContent,startupProgress);assert.match($('training-notice').textContent,/protected/);
+$('reference-verify').click();assert.match($('reference-result').textContent,/3\/3 PASSED/);assert.equal($('progress').textContent,startupProgress);
+$('reference-unlock').checked=true;$('reference-unlock').onchange();assert.match($('reference-identity').textContent,/MATCH.*unlocked/);
+$('reference-load').click();assert.match($('reference-identity').textContent,/MATCH.*LOCKED/);
+if(process.env.FAIL_CHECKPOINT){
+  const actual=readFileSync(process.env.FAIL_CHECKPOINT,'utf8');
+  await $('load').onchange({target:{files:[{name:'tetris-checkpoint (13).json',text:async()=>actual}],value:'test'}});
+  assert.match($('reference-source').textContent,/16 → 16/);
+  assert.match($('reference-identity').textContent,/DIFFER/);
+  assert.match($('reference-result').textContent,/0\/3 passed/);
+  assert.match($('reference-details').textContent,/581\/700.*J 52.0%/);
+  assert.match($('reference-details').textContent,/590\/700.*J 59.0%/);
+  assert.match($('reference-details').textContent,/580\/700.*J 54.0%/);
+  $('reference-load').click();
+  assert.match($('reference-result').textContent,/3\/3 PASSED/);
+  assert.match($('reference-identity').textContent,/MATCH.*LOCKED/);
+  console.log('Uploaded failing 16×16 reproduced, then embedded 32×32 restored and passed all three validation batches.');
+}
+// Exercise all existing functionality using a clean network, equivalent to the V13 initial state.
+storage.set('tetris-ppo-v2',JSON.stringify({version:2,hidden:[16,16],network:new Net(33,[16,16],5).toJSON(),weights:defaults,history:[],updates:0,totalActions:0,gravity:500,lr:.0007,config:{gravity:5,entropy:.02,guidance:1,practice:0,stage:'all',demoAssist:0}}));
+$('restore').click();assert.match($('reference-identity').textContent,/DIFFER/);storage.clear();
+$('tabs').querySelector('[data-tab=play]').click();
 const flush=()=>new Promise(r=>setImmediate(r));
 assert.equal($('observations').children.length,33);
 $('start').click();tick();assert.match($('stats').textContent,/ticks: 1/);

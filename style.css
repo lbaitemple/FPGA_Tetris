@@ -82,3 +82,8 @@ button:disabled{opacity:.46;cursor:not-allowed}
 .target-panel h3{margin:0 0 10px;font-size:16px}
 #target-progress{font-weight:650;color:#e9b96b;margin:10px 0 3px}#target-progress[data-result=success]{color:#70f2c8}
 .target-key{color:#e9b96b}
+
+.reference-panel {margin: 0 0 18px; border-color: #3d7e76;}
+#reference-result {font-weight: 700;}
+#reference-result[data-result="success"] {color: #6bdac4;}
+#reference-result[data-result="pending"] {color: #edc575;}

@@ -1,12 +1,27 @@
-# FPGA Tetris PPO Lab V13 — Standalone HTML & USB-UART
+# FPGA Tetris PPO Lab V14 — Protected, verified Stage 3D reference
+
+## V14: open, verify, and protect the actor
+
+V14 loads the exact previously validated 32 × 32 actor from `reference-checkpoint.json` at startup. It runs the same balanced, independent 700-trial evaluations as V13; it does not claim success from stored evaluation metadata. The default target remains 95% overall and 95% for every piece in each of three batches. The reference has 33 inputs and 5 actor outputs; its critic shares the training trunk. It was repaired with supervised demonstrations and fixed-point calibration after PPO, not obtained from pure PPO alone.
+
+Expected results (floating point): 695/700 (weakest 97%), 697/700 (weakest 98%), 699/700 (weakest 99%). Q8.8 software simulation: 697/700, 699/700, 698/700, respectively. The total historical counter is retained; **zero new PPO updates are needed** to pass this stage. The tests cover prepared single-line exercises, not normal empty-board gameplay, where this actor has not demonstrated line clearing.
+
+- Open `index.html` and look at the Stage 3D reference panel at the top of the RL tab.
+- Verify current actor runs the independent tests again without modifying the weights.
+- Exact reference weights MATCH is based on equality of all network parameters. The short fingerprint is provided for diagnosis, not cryptographic security.
+- Reference weights are protected until Unlock training is explicitly selected. Training, rebuilding, warm-start, adaptive correction and best-actor restoration are all blocked while locked.
+- You can upload another compatible checkpoint to train it. That actor will be identified by its filename and architecture and flagged as different. Use Load verified 32 × 32 reference to recover the embedded actor.
+- Opening V14 does not save over browser checkpoints; explicit Verify target, Save in browser, or reaching a training target may save a checkpoint as it did in V13.
+- The embedded reference checkpoint and its weights are included in both the HTML and source package. If distributing on a public website, the weights will be publicly accessible.
+- CPU software tests verify the reference, an actual failing 16 × 16 import, its numerical results, and recovery. Actual Mac WebGPU and FPGA RTL have not been run in this environment.
 
 ## Quick start
 
-V13 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V13 HTML is identical to the `index.html` in the ZIP.
+V14 is a self-contained classic-script HTML document. **Double-click `index.html` to open manual play and PPO training directly**, without a local server, separate JavaScript imports, CSS files, or other dependencies. The separately downloadable V14 HTML is identical to the `index.html` in the ZIP.
 
 For FPGA communication, use desktop Chrome/Edge at an HTTPS or localhost URL. Run `python3 -m http.server 8000` from this directory and open http://localhost:8000/, or upload `index.html` to your GitHub Pages repository root. Chrome may restrict USB-UART access in certain contexts. Unsupported/blocked Web Serial does not stop the rest of the application from loading.
 
-The top header displays **V13**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V13" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
+The top header displays **V14**. The lab's startup banner disappears on success. If JavaScript encounters a startup error, the banner now displays the actual error message instead of remaining indefinitely on "Loading lab". If the banner says "Starting V14" indefinitely, verify JavaScript is enabled and use the latest Chrome or Edge. Do not open the HTML in a previewer that blocks scripts.
 
 Source files are included for educational development. To make changes, edit `template.html`, `style.css`, or the JavaScript modules and run `npm run build` using Node 20 or later. This creates the complete standalone `index.html`. You only need that one generated file for GitHub Pages; separate sources are optional.
 

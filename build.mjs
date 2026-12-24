@@ -40,7 +40,7 @@ const {Net,gae,exportQ,quantizedActor,actorQuantizationInfo,temperActor}=ppo;
 const {SerialController}=uart;
 const {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch,DEFAULT_COMPUTE,validCompute,newRolloutPool,trainBatchUpdate,pieceSampling,evaluationScore,weightedDemoBank,repairEpoch,makeRepairBank}=trainer;
 const {WebGPUPPO}=webgpu;
-${app}
+const REFERENCE_CHECKPOINT=${JSON.stringify(JSON.parse(read("reference-checkpoint.json")))};\n${app}
 window.__tetrisReady=true;
 }catch(error){
   window.__tetrisBootError(error && error.message ? error.message : String(error));

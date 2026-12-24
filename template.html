@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V13</title><!-- INLINE_STYLES --></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V13</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V13… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FPGA Tetris PPO Lab V14</title><!-- INLINE_STYLES --></head><body><header><h1>FPGA Tetris Lab — PPO <span class="version">V14</span></h1><span>Digital Circuit Design · Browser training · DE10-Lite actor export</span></header><main><div id="boot-status" role="alert" class="panel">Starting V14… If startup does not finish, enable JavaScript in your browser and reopen this HTML file.</div><div id="tabs"><button data-tab="play" class="active">Game</button><button data-tab="rl">RL Training · Rewards &amp; Network</button></div><section class="tab" id="play">
 <div class="layout play-layout">
   <div>
     <div class="panel game-panel">
@@ -33,7 +33,14 @@
     <div><h2>RL Training</h2><p id="arch">Actor: 33 → 16 → 16 → 5 | Critic: shared trunk → 1 | Actor parameters: 901</p></div>
     <p id="notice" role="status" aria-live="polite" class="notice">Ready to configure PPO.</p>
   </div>
-  <div class="settings-grid">
+  <section class="panel settings-panel reference-panel" aria-labelledby="reference-title">
+<h3 id="reference-title">Stage 3D verified reference actor</h3>
+<p id="reference-source" class="small"></p><p id="reference-identity" class="setting-status"></p>
+<p id="reference-result" role="status"></p><p id="reference-details" class="small" style="white-space:pre-line"></p>
+<div class="button-row"><button id="reference-verify" class="primary">Verify current actor (no training)</button><button id="reference-load">Load verified 32 × 32 reference</button></div>
+<label class="advance-control"><input id="reference-unlock" type="checkbox"> Unlock training on verified reference (may reduce accuracy)</label>
+<p class="small">This edition opens with the embedded 32 × 32 checkpoint and runs actual independent tests. No upload or PPO training is necessary. The reference is protected from training and rebuilding until explicitly unlocked. Loading another checkpoint replaces the current actor. This tests prepared one-line placements, not normal-game skill.</p>
+</section><div class="settings-grid">
     <section class="panel settings-panel" aria-labelledby="architecture-title">
       <h3 id="architecture-title">Actor Network — Hidden Layer Configuration</h3>
       <div class="network-summary">

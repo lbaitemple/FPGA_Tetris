@@ -4,6 +4,35 @@ import {ROLLOUT,trainUpdate,newTrainingEnvs,makeDemonstrations,imitationEpoch,DE
 import {WebGPUPPO} from './webgpu.js';
 const $=id=>document.getElementById(id);let hidden=[16,16],net=new Net(33,hidden,5),env=game.create(),preview=game.create(),trainEnvs=null,running=false,training=false,history=[],diagnostics=[],updates=0,totalActions=0,weights={...game.defaults},pending=4;let config={gravity:5,entropy:.02,guidance:1,practice:0,stage:"all",demoAssist:0},latestStats=null,evalBaseline=null,evalLatest=null,practiceBaseline=null,practiceLatest=null,run=0,runGoal=0,runStart=0;const DEFAULT_TARGET={mode:"fixed",overall:90,perPiece:90,confirmations:2,cap:0};let targetPlan={...DEFAULT_TARGET},pauseRequested=false;let masteryStreak=0,lastMasteryUpdate=-1,preparedNext=null,warming=false,warmStop=false,demoBank=null,demoBankStage=null,lastWarmStart=null,bestPractice=null,bestNetwork=null;let compute={...DEFAULT_COMPUTE},gpuEngine=null,gpuTesting=false,perf=[],runActions=0,runClock=0,runElapsed=0;const MAX_HISTORY=10000;
 let verification=null;
+const networkKey=n=>JSON.stringify([n.architecture,n.weights,n.biases,n.actionCount]);
+const referenceKey=networkKey(REFERENCE_CHECKPOINT.network);
+function fingerprint(key){let h=2166136261;for(let i=0;i<key.length;i++){h^=key.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16).padStart(8,'0')}
+const referenceFingerprint=fingerprint(referenceKey);
+let loadedSource='New random network',referenceLocked=false;
+function currentReference(){return networkKey(net.toJSON())===referenceKey}
+function protectedActor(){
+  if(!referenceLocked)return false;
+  notice('Verified reference is protected. No PPO updates or weight changes. Use Verify current actor, or explicitly unlock training to modify it.','training');return true;
+}
+function referenceStatus(){
+  const key=networkKey(net.toJSON()),matches=key===referenceKey;
+  $('reference-source').textContent='Current source: '+loadedSource+' · '+['33',...hidden,'5'].join(' → ')+' · update '+updates.toLocaleString();
+  $('reference-identity').textContent=(matches?'Exact reference weights MATCH':'Current weights DIFFER from reference')+' · fingerprint '+fingerprint(key)+' · reference '+referenceFingerprint+(referenceLocked?' · LOCKED':' · unlocked');
+  $('reference-unlock').checked=matches&&!referenceLocked;
+  $('reference-unlock').disabled=training||warming||gpuTesting||!matches;
+  $('reference-load').disabled=training||warming||gpuTesting;
+  $('reference-verify').disabled=training||warming||gpuTesting;
+  const valid=verification&&verification.update===updates&&verification.stage===config.stage&&verification.overall===targetPlan.overall&&verification.perPiece===targetPlan.perPiece&&verification.required===targetPlan.confirmations;
+  const stageOK=config.stage==='all'&&config.practice===100&&config.gravity===5&&targetPlan.overall===95&&targetPlan.perPiece===95&&targetPlan.confirmations===3;
+  $('reference-result').textContent=(stageOK?'Stage 3D · 95% overall / each piece · 3 batches: ':'Applied '+stageNames[config.stage]+' · target '+targetPlan.overall+'% overall / '+targetPlan.perPiece+'% each · '+targetPlan.confirmations+' batches: ')+(valid?verification.passed+'/'+verification.required+(targetMet()?' PASSED — target reached':' passed — target not met'):'not verified for current weights/settings');
+  $('reference-result').dataset.result=valid&&targetMet()?'success':'pending';
+  $('reference-details').textContent=valid?verification.batches.map((b,i)=>{
+    const rows=b.byPiece.map((r,j)=>({...r,name:game.PIECE_NAMES[j]})).filter(r=>r.trials>0);
+    rows.sort((a,b)=>a.cleared/a.trials-b.cleared/b.trials);const worst=rows[0];
+    return 'Batch '+(i+1)+': '+b.cleared+'/'+b.trials+' ('+fmt(100*b.cleared/b.trials,2)+'%) · weakest '+(worst?worst.name+' '+fmt(100*worst.cleared/worst.trials,1)+'%':'—')+' · '+(b.passed?'PASS':'FAIL');
+  }).join('\n'):'Use Verify current actor to run independent tests without changing weights.';
+}
+
 let adaptive={enabled:true,patience:20},sampling=null,weightedBank=null,plateauChecks=0,plateauLastUpdate=-1,plateauScore=-Infinity;
 function refreshSampling(){
   sampling=config.practice>0&&game.newStage(config.stage)&&adaptive.enabled?pieceSampling(config.stage,practiceLatest):null;
@@ -126,6 +155,7 @@ function drawSeries(id,values,{fixed=null,extra=null,empty='No recorded data yet
   x.textAlign='center';x.fillStyle='#a6b9ca';x.fillText('Cumulative PPO update',left+(right-left)/2,H-16);
 }
 function chart(){
+  referenceStatus();
   const N=history.length,first=updates-N+1;
   drawSeries('chart',history,{empty:'Start PPO training to record rollout rewards.'});
   const series=key=>diagnostics.map(d=>d?.[key]??null);
@@ -353,11 +383,11 @@ $('preset').onchange=()=>{if($('preset').value)setProposed($('preset').value.spl
 $('layer-count').onchange=refreshArchitecture;
 layerFields.forEach(field=>field.oninput=refreshArchitecture);
 $('build').onclick=()=>{
-  if(!idle())return;
+  if(!idle()||protectedActor())return;
   const h=proposedHidden();
   if(!validHidden(h)){$('architecture-status').textContent='Use 1–4 layers of 2–128 neurons.';return}
   if(!confirm('Discard current network and training history?'))return;
-  hidden=h;net=new Net(33,h,5);updates=0;totalActions=0;trainEnvs=newRolloutPool(config,compute);perf=[];runClock=0;runActions=0;resetMetrics();setProposed(hidden);resetPreview(true);chart();
+  loadedSource='Newly initialized network';referenceLocked=false;hidden=h;net=new Net(33,h,5);updates=0;totalActions=0;trainEnvs=newRolloutPool(config,compute);perf=[];runClock=0;runActions=0;resetMetrics();setProposed(hidden);resetPreview(true);chart();
   $('architecture-status').textContent='New network initialized: 33 → '+h.join(' → ')+' → 5';notice('New network initialized');
 };
 $('reward-defaults').onclick=()=>{
@@ -427,7 +457,7 @@ $('test-webgpu').onclick=async()=>{
   finally{engine?.destroy();gpuTesting=false;lockCompute();syncAdaptive();$('train').disabled=false}
 };
 $('train').onclick=async()=>{
-  if(training||warming||gpuTesting)return;
+  if(training||warming||gpuTesting||protectedActor())return;
   if(proposedHidden().join(',')!==hidden.join(','))return notice('Build the proposed network or restore the current architecture first.','training');
   if(Object.keys(game.defaults).some(k=>$('r_'+k).value===''||Number($('r_'+k).value)!==weights[k]))return notice('Apply the edited rewards before training.','training');
   let next,t,c,a;try{next=readConfig();t=readTarget();c=readCompute();a=readAdaptive()}catch(e){return notice(e.message,'training')}
@@ -519,7 +549,7 @@ $('adaptive-sampling').onchange=$('plateau-patience').onchange=()=>{
   try{adaptive=readAdaptive();refreshSampling();resetPlateau();chart()}catch(e){syncAdaptive();notice(e.message,'training')}
 };
 $('adaptive-repair').onclick=async()=>{
-  if(!idle())return;
+  if(!idle()||protectedActor())return;
   let next;try{next=readConfig()}catch(e){return notice(e.message,'training')}
   if(!game.newStage(next.stage)||next.practice!==100)return notice('Select Stage 3A–3D and 100% practice first.','training');
   if(proposedHidden().join(',')!==hidden.join(','))return notice('Restore your trained architecture first.','training');
@@ -560,7 +590,7 @@ $('qtest').onclick=()=>{
 };
 
 $('warm-start').onclick=async()=>{
-  if(!idle())return;
+  if(!idle()||protectedActor())return;
   let next;try{next=readConfig()}catch(e){notice(e.message,'training');return}
   if(!game.newStage(next.stage)||next.practice!==100)return notice('Select Stage 3A–3D and 100% practice first.','training');
   if(proposedHidden().join(',')!==hidden.join(','))return notice('Restore your trained architecture or build the proposed network first.','training');
@@ -589,7 +619,7 @@ $('warm-start').onclick=async()=>{
   finally{warming=false;syncTarget();lockCompute();syncAdaptive();$('warm-start').disabled=false;$('train').disabled=false;resetPreview(true);chart()}
 };
 $('restore-best').onclick=()=>{
-  if(!idle()||!bestNetwork)return;
+  if(!idle()||!bestNetwork||protectedActor())return;
   if(!confirm('Restore the best greedy-evaluated actor for this stage? This retains the total PPO update counter but resets optimizer and comparison charts.'))return;
   net.load(bestNetwork);trainEnvs=newRolloutPool(config,compute);resetMetrics();resetPreview(true);evaluateNow();
   notice('Best evaluated actor restored; optimizer reset. Save checkpoint before proceeding.','training');
@@ -600,7 +630,7 @@ function checkpoint(){
 function validConfig(c){
   return c&&Number.isInteger(c.gravity)&&c.gravity>=1&&c.gravity<=20&&Number.isFinite(c.entropy)&&c.entropy>=0&&c.entropy<=.2&&Number.isFinite(c.guidance)&&c.guidance>=0&&c.guidance<=5&&Number.isInteger(c.practice)&&c.practice>=0&&c.practice<=100&&Object.hasOwn(game.STAGES,c.stage)&&Number.isFinite(c.demoAssist)&&c.demoAssist>=0&&c.demoAssist<=10&&(!c.demoAssist||(game.newStage(c.stage)&&c.practice===100));
 }
-function load(c){
+function load(c,source="Imported checkpoint"){
   if(!idle())return;
   if(c.version!==2||!validHidden(c.hidden))throw Error('Incompatible checkpoint');
   const n=new Net(33,c.hidden,5);
@@ -609,7 +639,7 @@ function load(c){
   const nc={...(c.config??{gravity:Math.max(1,Math.min(20,Math.round(Number(c.gravity)/100)||5)),entropy:.02,guidance:1,practice:0}),stage:c.config?.stage??"mixed",demoAssist:c.config?.demoAssist??0};
   if(!validConfig(nc))throw Error('Invalid training settings');
   n.load(c.network);n.restoreOptimizer(c.optimizer);
-  net=n;hidden=c.hidden;weights=c.weights;history=c.history.slice(-MAX_HISTORY);updates=c.updates;totalActions=Number.isSafeInteger(c.totalActions)&&c.totalActions>=0?c.totalActions:updates*ROLLOUT;compute=validCompute(c.compute)?{...c.compute}:{...DEFAULT_COMPUTE};perf=[];runActions=0;runClock=0;runElapsed=0;config=nc;const savedTarget=validTarget(c.targetPlan);targetPlan=savedTarget?{...c.targetPlan}:{...DEFAULT_TARGET};masteryStreak=0;lastMasteryUpdate=-1;verification=null;preparedNext=null;lastWarmStart=c.lastWarmStart??null;demoBank=null;demoBankStage=null;
+  net=n;loadedSource=source;referenceLocked=currentReference();hidden=c.hidden;weights=c.weights;history=c.history.slice(-MAX_HISTORY);updates=c.updates;totalActions=Number.isSafeInteger(c.totalActions)&&c.totalActions>=0?c.totalActions:updates*ROLLOUT;compute=validCompute(c.compute)?{...c.compute}:{...DEFAULT_COMPUTE};perf=[];runActions=0;runClock=0;runElapsed=0;config=nc;const savedTarget=validTarget(c.targetPlan);targetPlan=savedTarget?{...c.targetPlan}:{...DEFAULT_TARGET};masteryStreak=0;lastMasteryUpdate=-1;verification=null;preparedNext=null;lastWarmStart=c.lastWarmStart??null;demoBank=null;demoBankStage=null;
   $('warm-status').textContent=lastWarmStart&&Number.isFinite(lastWarmStart.after)?'Loaded checkpoint includes demonstration warm-start. Best greedy success: '+fmt(100*lastWarmStart.after,0)+'%':'';
   latestStats=c.latestStats&&Object.values(c.latestStats).every(Number.isFinite)?c.latestStats:null;
   // V7 and earlier files have real reward history but no diagnostic history.
@@ -630,5 +660,18 @@ function load(c){
   if(diagnostics.length&&practiceLatest?.update===updates&&practiceLatest.trials>0){diagnostics[diagnostics.length-1]??={shaped:null,success:null,entropy:null,greedy:null};diagnostics.at(-1).greedy=100*practiceLatest.cleared/practiceLatest.trials;}
   adaptive=c.adaptivePlan&&typeof c.adaptivePlan.enabled==='boolean'&&Number.isInteger(c.adaptivePlan.patience)&&c.adaptivePlan.patience>=0&&c.adaptivePlan.patience<=1000?{...c.adaptivePlan}:{enabled:true,patience:20};refreshSampling();resetPlateau();$('qresult').textContent='';$('lr').value=Number.isFinite(c.lr)?c.lr:.0007;trainEnvs=newRolloutPool(config,compute,sampling);syncConfig();syncTarget();syncCompute();syncAdaptive();$('gpu-status').textContent='Checkpoint loaded. Selected backend is used when training starts.';sync();if(config.practice>0&&targetPlan.mode==='target')evaluateNow(true);notice(targetMet()?'Checkpoint loaded and verified: target reached. No PPO updates.':'Checkpoint loaded; ready to verify or continue training','checkpoint');
 }
-function download(name,data){let url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('save').onclick=()=>download('tetris-checkpoint.json',checkpoint());$('load').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()))}catch(err){notice(err.message)}e.target.value=''};$('local').onclick=()=>{try{localStorage.setItem('tetris-ppo-v2',JSON.stringify(checkpoint()));notice('Saved in browser','checkpoint')}catch(e){notice(e.message)}};$('restore').onclick=()=>{try{load(JSON.parse(localStorage.getItem('tetris-ppo-v2')||'null'))}catch(e){notice('No valid browser checkpoint: '+e.message,'checkpoint')}};$('restore-target').onclick=()=>{try{const saved=localStorage.getItem('tetris-ppo-target-v10');if(!saved)throw Error('No target checkpoint saved yet');load(JSON.parse(saved))}catch(e){notice(e.message,'checkpoint')}};$('export').onclick=()=>{let p=net.toJSON();p.architecture[p.architecture.length-1]=5;p.weights[p.weights.length-1]=p.weights.at(-1).slice(0,5*hidden.at(-1));p.biases[p.biases.length-1]=p.biases.at(-1).slice(0,5);download('tetris-actor.json',p)};$('restore-plateau').onclick=()=>{try{const saved=localStorage.getItem('tetris-ppo-plateau-v12');if(!saved)throw Error('No plateau checkpoint saved yet');load(JSON.parse(saved))}catch(e){notice(e.message,'checkpoint')}};
-$('qexport').onclick=()=>{const q=actorQuantizationInfo(net);if(q.clipped&&!confirm(q.clipped+' actor parameters will clip in signed Q8.8. Export anyway?'))return;download('tetris-actor-q8_8.json',exportQ(net))};render();syncConfig();syncTarget();syncCompute();syncAdaptive();trainEnvs=newRolloutPool(config,compute);sync();$('boot-status').hidden=true;
+function download(name,data){let url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('save').onclick=()=>download('tetris-checkpoint.json',checkpoint());$('load').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()),e.target.files[0].name||'Uploaded checkpoint')}catch(err){notice(err.message)}e.target.value=''};$('local').onclick=()=>{try{localStorage.setItem('tetris-ppo-v2',JSON.stringify(checkpoint()));notice('Saved in browser','checkpoint')}catch(e){notice(e.message)}};$('restore').onclick=()=>{try{load(JSON.parse(localStorage.getItem('tetris-ppo-v2')||'null'),'Browser checkpoint')}catch(e){notice('No valid browser checkpoint: '+e.message,'checkpoint')}};$('restore-target').onclick=()=>{try{const saved=localStorage.getItem('tetris-ppo-target-v10');if(!saved)throw Error('No target checkpoint saved yet');load(JSON.parse(saved),'Saved browser checkpoint')}catch(e){notice(e.message,'checkpoint')}};$('export').onclick=()=>{let p=net.toJSON();p.architecture[p.architecture.length-1]=5;p.weights[p.weights.length-1]=p.weights.at(-1).slice(0,5*hidden.at(-1));p.biases[p.biases.length-1]=p.biases.at(-1).slice(0,5);download('tetris-actor.json',p)};$('restore-plateau').onclick=()=>{try{const saved=localStorage.getItem('tetris-ppo-plateau-v12');if(!saved)throw Error('No plateau checkpoint saved yet');load(JSON.parse(saved),'Saved browser checkpoint')}catch(e){notice(e.message,'checkpoint')}};
+$('qexport').onclick=()=>{const q=actorQuantizationInfo(net);if(q.clipped&&!confirm(q.clipped+' actor parameters will clip in signed Q8.8. Export anyway?'))return;download('tetris-actor-q8_8.json',exportQ(net))};render();syncConfig();syncTarget();syncCompute();syncAdaptive();trainEnvs=newRolloutPool(config,compute);sync();
+$('reference-unlock').onchange=()=>{
+  if(!idle()||!currentReference()){chart();return}
+  if($('reference-unlock').checked&&!confirm('Unlock the verified actor? Further PPO or correction may reduce its accuracy. The embedded reference remains recoverable.')){$('reference-unlock').checked=false;return}
+  referenceLocked=!$('reference-unlock').checked;chart();
+};
+$('reference-load').onclick=()=>{
+  if(!idle()||(!currentReference()&&!confirm('Replace current actor and training history with the embedded 32 × 32 reference? Save your current checkpoint first.')))return;
+  load(JSON.parse(JSON.stringify(REFERENCE_CHECKPOINT)),'Embedded verified 32 × 32 reference');
+};
+$('reference-verify').onclick=()=>$('verify-target').click();
+load(JSON.parse(JSON.stringify(REFERENCE_CHECKPOINT)),'Embedded verified 32 × 32 reference');
+$('tabs').querySelector('[data-tab=rl]').click();
+$('boot-status').hidden=true;
