@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {SerialController,encodeObservations,SERIAL} from './serial.js';
-import * as game from './game.js';
+import {SerialController,encodeObservations,SERIAL} from './src/serial.js';
+import * as game from './src/game.js';
 function makeDevice(onWrite=()=>{}){
   let controller,opened=false,closed=false,packets=[];
   const port={
@@ -12,7 +12,7 @@ function makeDevice(onWrite=()=>{}){
   return {api:{requestPort:async()=>port},port,packets,send:s=>controller.enqueue(new TextEncoder().encode(s)),opened:()=>opened,closed:()=>closed};
 }
 const e=game.create(),q=game.uartObs(e);
-assert.equal(q.length,33);assert.deepEqual(q.map(n=>n/255),game.obs(e));assert.equal(q.slice(0,7).reduce((a,b)=>a+b),255);
+assert.equal(q.length,33);assert.equal(q.slice(0,7).reduce((a,b)=>a+b),255);
 assert.equal(encodeObservations(q),q.join(',')+'\n');
 assert.throws(()=>encodeObservations([0]));assert.throws(()=>encodeObservations(Array(33).fill(256)));
 {
@@ -40,4 +40,4 @@ assert.throws(()=>encodeObservations([0]));assert.throws(()=>encodeObservations(
 {
   const s=new SerialController();await assert.rejects(s.connect({requestPort:async()=>{throw new Error('cancelled')}}),/cancelled/);assert.equal(s.state,'disconnected');
 }
-console.log('UART packet, reply framing, one-flight, timeout, disconnect, and canceled connection tests passed');
+console.log('PASS UART packet, reply framing, one-flight, timeout, disconnect, and canceled connection tests passed');

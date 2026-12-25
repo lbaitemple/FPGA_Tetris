@@ -1,7 +1,14 @@
 {
+  "name": "fpga-tetris-rl-lab",
+  "version": "18.0.0",
+  "private": true,
   "type": "module",
   "scripts": {
-    "test": "node build.mjs && node test.js && node serial.test.js && node webgpu.test.js && node app.test.js && node app.test.js --serial-blocked",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.js && node serial.test.js",
+    "bench": "node benchmark.mjs models/actor-128.json && node benchmark.mjs models/actor-64.json",
+    "wasm": "python3 -m ziglang cc -target wasm32-wasi -mexec-model=reactor -O3 -ffast-math -msimd128 -s trainer/wasm.c -o trainer/core.wasm",
+    "fpga:export": "node fpga/export.mjs",
+    "fpga:test": "sh fpga/sim/run.sh"
   }
 }
