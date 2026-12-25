@@ -17,7 +17,7 @@ The browser runs the game. Every 100 ms it sends 33 numbers; the FPGA runs the n
 
    Pin 11, next to ground, is 5 V. Do not connect it.
 3. Program `rtl/output_files/tetris.sof`. HEX0 shows a dash.
-4. Open the V18 page in desktop Chrome or Edge. Game tab: choose **DE10-Lite over USB-UART**, click **Connect serial**, then **Start game**.
+4. Open the V19 page in desktop Chrome or Edge. Game tab: choose **DE10-Lite over USB-UART**, click **Connect serial**, then **Start game**.
 
 HEX0 shows the action digit and LEDR0-4 show the same action. LEDR8 toggles with every reply. LEDR9 lights after a malformed packet. KEY0 resets.
 If nothing answers, swap TXD and RXD first.

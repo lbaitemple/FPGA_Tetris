@@ -5,6 +5,12 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+// Each core trains with its own copy of everything marked TL. The browser build uses one worker per core instead.
+#ifdef __wasm__
+#define TL
+#else
+#define TL _Thread_local
+#endif
 #define OBS 33
 #define ACT 5
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef float f32;
@@ -12,7 +18,7 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef float f3
 // ---------------------------------------------------------------- engine
 static const u8 BASE[7][2][4]={{{1,1,1,1}},{{1,1},{1,1}},{{0,1,0},{1,1,1}},{{1,1,0},{0,1,1}},{{0,1,1},{1,1,0}},{{1,0,0},{1,1,1}},{{0,0,1},{1,1,1}}};
 static const u8 BH[7]={1,2,2,2,2,2,2},BW[7]={4,2,3,3,3,3,3};
-static u16 SH[7][4][4]; static u8 PH[7][4],PW[7][4];           // row bit masks, height, width
+static TL u16 SH[7][4][4]; static TL u8 PH[7][4],PW[7][4];           // row bit masks, height, width
 static void init_shapes(void){
   for(int t=0;t<7;t++){
     u8 m[4][4]={{0}};int h=BH[t],w=BW[t];
@@ -87,14 +93,14 @@ static void uart(const Env*e,u8*o){
 }
 // Training-time input gains, folded into the first-layer weights on export so the
 // FPGA still sees plain byte/255 inputs.
-static f32 GAIN[OBS];
+static TL f32 GAIN[OBS];
 static void init_gain(void){for(int i=0;i<OBS;i++)GAIN[i]=i>=21&&i<31?4:i==31?2:1;}
 static void observe(const Env*e,f32*x){u8 o[OBS];uart(e,o);for(int i=0;i<OBS;i++)x[i]=GAIN[i]*o[i]/255.f;}
 
 // ---------------------------------------------------------------- networks (weights stored [in][out])
 #define ML 5
 typedef struct{int n,s[ML+1];int np;f32*w,*g,*m,*v;int off[ML],boff[ML];}Net;
-static u32 R=12345;static f32 uni(void){R^=R<<13;R^=R>>17;R^=R<<5;return (R>>8)*(1.f/16777216);}
+static TL u32 R=12345;static f32 uni(void){R^=R<<13;R^=R>>17;R^=R<<5;return (R>>8)*(1.f/16777216);}
 static f32 gauss(void){return sqrtf(-2*logf(uni()+1e-9f))*cosf(6.2831853f*uni());}
 static void net_init(Net*n,int L,const int*s,f32 last){
   n->n=L;memcpy(n->s,s,sizeof(int)*(L+1));int p=0;
@@ -116,7 +122,7 @@ static f32* fwd(const Net*n,const f32*x,Act*A){
 }
 #define G 8 // samples per backward group
 static void bwd(Net*n,const Act*A,f32 (*d)[256],int cnt){
-  static f32 e[G][256];
+  static TL f32 e[G][256];
   for(int l=n->n-1;l>=0;l--){int ni=n->s[l],no=n->s[l+1];
     f32*restrict gb=n->g+n->boff[l];for(int s=0;s<cnt;s++)for(int j=0;j<no;j++)gb[j]+=d[s][j];
     for(int i=0;i<ni;i++){f32*restrict g=n->g+n->off[l]+i*no;const f32*restrict w=n->w+n->off[l]+i*no;int id[G],nz=0;
@@ -139,9 +145,9 @@ static void softmax(const f32*l,f32*p){f32 m=l[argmax(l)],s=0;for(int i=0;i<ACT;
 
 // ---------------------------------------------------------------- PPO
 typedef struct{int N,T,epochs,mb;f32 lr,ent,clip,gamma,lambda;Reward w;int gmin,gmax;f32 move;}Cfg;
-typedef struct{f32 ret,rows,over,entropy,kl,clipfrac,vloss,steps,pieces;}Stats;
-static Env*envs;static Net actor,critic;static Cfg C;static int adam_t;
-static f32*bx,*blp,*bv,*badv,*bret;static u8*ba;static int*perm;
+typedef struct{f32 ret,rows,over,entropy,kl,clipfrac,vloss,steps,pieces,shaping;}Stats;
+static TL Env*envs;static TL Net actor,critic;static TL Cfg C;static TL int adam_t;
+static TL f32*bx,*blp,*bv,*badv,*bret;static TL u8*ba;static TL int*perm;
 static int rgrav(void){return C.gmin+(int)(uni()*(C.gmax-C.gmin+1));}
 // Phi(s) = max over placements [ value(placement) - move * (moves + quarter turns still needed) ].
 static f32 phi(Env*e){
@@ -149,36 +155,55 @@ static f32 phi(Env*e){
   f32 b=-1e9f;for(int r=0;r<4;r++){int d=(r-e->rot)&3;if(d==3)d=1;for(int x=0;x<=10-PW[e->type][r];x++){f32 v=e->pv[r][x]-C.move*(d+abs(x-e->x));if(v>b)b=v;}}
   return b;
 }
+static TL f32*brew,*bdisc,adv_mean,adv_std;static TL Stats ST;
 static void ppo_alloc(void){
-  int B=C.N*C.T;envs=calloc(C.N,sizeof(Env));bx=malloc(4L*OBS*B);blp=malloc(4L*B);bv=malloc(4L*(B+C.N));badv=malloc(4L*B);bret=malloc(4L*B);ba=malloc(B);perm=malloc(4L*B);
+  int B=C.N*C.T;envs=calloc(C.N,sizeof(Env));bx=malloc(4L*OBS*(B+C.N));blp=malloc(4L*B);bv=malloc(4L*B);badv=malloc(4L*B);bret=malloc(4L*B);brew=malloc(4L*B);bdisc=malloc(4L*B);ba=malloc(B);perm=malloc(4L*B);
   for(int i=0;i<C.N;i++)reset(&envs[i],(u32)(uni()*4e9),rgrav());
 }
-// Reward = rows + alive bonus - game-over penalty + shaping (gamma*Phi(s') - Phi(s)).
+
+// ================================ REWARD ================================
+//   reward  = row*rows + alive*(piece placed) - over*(game over) + shaping
+//   shaping = gamma*Phi(next state) - Phi(state)      Phi: see phi() and landing() above
 // Textbook shaping also refunds Phi at game over. Here Phi is negative on a messy board, so that
 // refund makes dying look profitable while the actor is weak and the critic inaccurate, so it is off by
 // default. Once an actor is strong, "polish" turns it on, which optimizes cleared rows more directly.
-// Discounting happens per PIECE, not per tick: waiting for a piece to fall costs nothing.
+// gamma applies once per PIECE, not per tick: waiting for a piece to fall costs nothing.
+// Takes one game tick. disc returns the discount for the next state (0 after game over).
+static f32 reward_step(Env*e,int a,f32*disc){
+  f32 before=phi(e);int r=step(e,a),rows=r>>1,placed=r&1;
+  f32 game=C.w.line*rows+C.w.alive*placed-C.w.over*e->done,shaping;
+  if(e->done){*disc=0;shaping=C.w.refund?-before:0;}
+  else{*disc=placed?C.gamma:1;shaping=*disc*phi(e)-before;}
+  ST.rows+=rows;ST.pieces+=placed;ST.over+=e->done;ST.ret+=game;ST.shaping+=shaping;
+  if(e->done)reset(e,(u32)(uni()*4e9),rgrav());
+  return game+shaping;
+}
+// ========================================================================
+
+// The network may run on the CPU or the GPU. These two routines are shared by both.
+static void collect(int t,int i,const f32*logits,f32 value){ // sample an action, take it, store the result
+  int k=t*C.N+i,a=0;f32 p[ACT],u=uni();softmax(logits,p);while(a<ACT-1&&(u-=p[a])>0)a++;
+  ba[k]=a;blp[k]=logf(p[a]+1e-10f);bv[k]=value;brew[k]=reward_step(&envs[i],a,&bdisc[k]);
+}
+static void advantages(int i,f32 next_value){ // generalized advantage estimation for one game
+  f32 ga=0;for(int t=C.T-1;t>=0;t--){int k=t*C.N+i;f32 d=brew[k]+bdisc[k]*next_value-bv[k];ga=d+bdisc[k]*C.lambda*ga;badv[k]=ga;bret[k]=ga+bv[k];next_value=bv[k];}
+}
+static void normalize_advantages(void){
+  int B=C.N*C.T;double m=0,q=0;for(int k=0;k<B;k++){m+=badv[k];q+=(double)badv[k]*badv[k];}
+  m/=B;adv_mean=m;adv_std=sqrt(q/B-m*m)+1e-6;
+}
 static Stats ppo_update(f32 lr,f32 ent){f32 clr=lr<1e-4f?3e-4f:lr;
-  int N=C.N,T=C.T,B=N*T;Stats S={0};Act A;f32 p[ACT];
-  f32*rew=malloc(4L*B),*disc=malloc(4L*B);
-  for(int t=0;t<T;t++)for(int i=0;i<N;i++){Env*e=&envs[i];int k=t*N+i;f32*x=bx+(long)k*OBS;observe(e,x);
-    softmax(fwd(&actor,x,&A),p);f32 u=uni();int a=0;while(a<ACT-1&&(u-=p[a])>0)a++;
-    ba[k]=a;blp[k]=logf(p[a]+1e-10f);bv[k]=fwd(&critic,x,&A)[0];
-    f32 ph=phi(e);int r=step(e,a);f32 g=r&1?C.gamma:1,rw=C.w.line*(r>>1)+C.w.alive*(r&1);
-    S.rows+=r>>1;S.pieces+=r&1;
-    if(e->done){rw-=C.w.over;rew[k]=rw-(C.w.refund?ph:0);disc[k]=0;S.over++;reset(e,(u32)(uni()*4e9),rgrav());}
-    else{rew[k]=rw+g*phi(e)-ph;disc[k]=g;}
-    S.ret+=rw;}
-  for(int i=0;i<N;i++){f32 x[OBS];observe(&envs[i],x);f32 nx=fwd(&critic,x,&A)[0],ga=0;
-    for(int t=T-1;t>=0;t--){int k=t*N+i;f32 d=rew[k]+disc[k]*nx-bv[k];ga=d+disc[k]*C.lambda*ga;badv[k]=ga;bret[k]=ga+bv[k];nx=bv[k];}}
-  free(rew);free(disc);
-  double m=0,q=0;for(int k=0;k<B;k++){m+=badv[k];q+=(double)badv[k]*badv[k];}m/=B;f32 sd=sqrt(q/B-m*m)+1e-6;
+  int N=C.N,T=C.T,B=N*T;Act A;f32 p[ACT];memset(&ST,0,sizeof ST);
+  for(int t=0;t<T;t++)for(int i=0;i<N;i++){f32*x=bx+(long)(t*N+i)*OBS,z[ACT];observe(&envs[i],x);
+    memcpy(z,fwd(&actor,x,&A),sizeof z);collect(t,i,z,fwd(&critic,x,&A)[0]);}
+  for(int i=0;i<N;i++){f32 x[OBS];observe(&envs[i],x);advantages(i,fwd(&critic,x,&A)[0]);}
+  normalize_advantages();Stats S=ST;f32 m=adv_mean,sd=adv_std;
   for(int k=0;k<B;k++)perm[k]=k;
   long cnt=0;
   for(int ep=0;ep<C.epochs;ep++){
     for(int i=B-1;i>0;i--){int j=(int)(uni()*(i+1));int z=perm[i];perm[i]=perm[j];perm[j]=z;}
     for(int o=0;o<B;o+=C.mb){int en=o+C.mb<B?o+C.mb:B;
-      for(int z0=o;z0<en;z0+=G){static Act AA[G],AC[G];static f32 da[G][256],dc[G][256];int n8=en-z0<G?en-z0:G;
+      for(int z0=o;z0<en;z0+=G){static TL Act AA[G],AC[G];static TL f32 da[G][256],dc[G][256];int n8=en-z0<G?en-z0:G;
        for(int s=0;s<n8;s++){int k=perm[z0+s];const f32*x=bx+(long)k*OBS;softmax(fwd(&actor,x,&AA[s]),p);
         f32 lp[ACT],H=0;for(int j=0;j<ACT;j++){lp[j]=logf(p[j]+1e-10f);H-=p[j]*lp[j];}
         f32 ad=(badv[k]-m)/sd,lr_=lp[ba[k]]-blp[k],ra=expf(lr_);
@@ -195,7 +220,7 @@ static Stats ppo_update(f32 lr,f32 ent){f32 clr=lr<1e-4f?3e-4f:lr;
 // On-policy states labelled with the soft-greedy action of the one-piece lookahead potential.
 static int peek(const Env*e,int a,int*x,int*r){*x=e->x;*r=e->rot;int X=*x,Q=*r;if(a==0)X--;else if(a==1)X++;else if(a==2)Q=(Q+3)&3;else if(a==3)Q=(Q+1)&3;
   if(valid(e->row,e->type,Q,X,e->y)){*x=X;*r=Q;return 1;}return 0;}
-static f32 *gtarget;
+static TL f32 *gtarget;
 static f32 guided_update(f32 lr,f32 tau,f32*acc){
   int N=C.N,T=C.T,B=N*T;Act A;f32 p[ACT];if(!gtarget)gtarget=malloc(4L*B*ACT);
   for(int t=0;t<T;t++)for(int i=0;i<N;i++){Env*e=&envs[i];int k=t*N+i;f32*x=bx+(long)k*OBS,q[ACT];observe(e,x);
@@ -207,7 +232,7 @@ static f32 guided_update(f32 lr,f32 tau,f32*acc){
   for(int k=0;k<B;k++)perm[k]=k;double L=0,ac=0;
   for(int i=B-1;i>0;i--){int j=(int)(uni()*(i+1));int z=perm[i];perm[i]=perm[j];perm[j]=z;}
   for(int o=0;o<B;o+=C.mb){int en=o+C.mb<B?o+C.mb:B;
-    for(int z0=o;z0<en;z0+=G){static Act AA[G];static f32 da[G][256];int n8=en-z0<G?en-z0:G;
+    for(int z0=o;z0<en;z0+=G){static TL Act AA[G];static TL f32 da[G][256];int n8=en-z0<G?en-z0:G;
       for(int s=0;s<n8;s++){int k=perm[z0+s];const f32*g=gtarget+(long)k*ACT;f32*l=fwd(&actor,bx+(long)k*OBS,&AA[s]);softmax(l,p);ac+=g[argmax(l)]>=.5f*g[argmax(g)];
         for(int j=0;j<ACT;j++){da[s][j]=p[j]-g[j];L-=g[j]*logf(p[j]+1e-10f);}}
       bwd(&actor,AA,da,n8);}

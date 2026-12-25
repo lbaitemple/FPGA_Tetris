@@ -11,7 +11,7 @@ nav button[aria-selected=true]{color:var(--accent);border-color:var(--accent)}
 main>section:not(.game-grid)>.panel{margin-top:16px}main{padding-bottom:40px}
 .game-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px}.obs{grid-column:1/-1}
 .board-panel{display:flex;justify-content:center}#board{height:min(600px,78vh);width:auto;aspect-ratio:1/2;border-radius:4px}
-.train-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px}#tab-fpga .train-grid{grid-template-columns:1fr 1fr}
+.train-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px}#tab-fpga .train-grid{grid-template-columns:1fr 1fr}.lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px}
 label{display:block;margin:12px 0;color:var(--dim);font-size:14px}label small{display:block;margin-top:4px}
 input:not([type=range]),select{display:block;width:100%;margin-top:4px;font-size:15px}input[type=range]{display:block;width:100%;accent-color:var(--accent)}
 button,input,select{background:#22344a;color:var(--text);border:1px solid #46596e;border-radius:6px;padding:9px 12px;font-family:inherit;font-size:14px}
@@ -28,5 +28,9 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;p
 #obs td:nth-child(n+3){font-variant-numeric:tabular-nums}summary{cursor:pointer;font-weight:650}details[open] summary{margin-bottom:12px}
 .settings{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 16px}
 .fault{background:#4a1f24;border:1px solid #a4464f;padding:10px 14px;border-radius:8px;margin-bottom:12px}
-@media(max-width:760px){.game-grid,.train-grid,#tab-fpga .train-grid{grid-template-columns:minmax(0,1fr)}#board{height:auto;width:min(100%,240px)}.stats.four{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){.game-grid,.lab-grid,.train-grid,#tab-fpga .train-grid{grid-template-columns:minmax(0,1fr)}#board{height:auto;width:min(100%,240px)}.stats.four{grid-template-columns:repeat(2,1fr)}}
 .check input{display:inline-block!important;width:auto!important;margin:0 6px 0 0!important}
+h3{font-size:14px;margin:18px 0 8px}
+.formula{background:var(--bg);border-radius:6px;padding:10px 12px;margin:0 0 10px;font-size:14px}
+.reward td{vertical-align:middle}.reward td:first-child small{display:block}.reward input{width:84px;margin:0}.reward td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.reward th:last-child{text-align:right}
+.panel .settings label{margin:8px 0}

@@ -1,6 +1,6 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FPGA Tetris RL Lab V18</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FPGA Tetris RL Lab V19</title>
 <!-- STYLES --></head><body>
-<header><h1>FPGA Tetris RL Lab <span class="version">V18</span></h1><p>One network, five actions: left, right, rotate left, rotate right, stay</p></header>
+<header><h1>FPGA Tetris RL Lab <span class="version">V19</span></h1><p>One network, five actions: left, right, rotate left, rotate right, stay</p></header>
 <main>
 <div id="fault" class="fault" role="alert" hidden></div>
 <nav role="tablist"><button role="tab" data-tab="game" aria-selected="true">Game</button><button role="tab" data-tab="train" aria-selected="false">Train</button><button role="tab" data-tab="fpga" aria-selected="false">FPGA</button></nav>
@@ -26,27 +26,37 @@
 </section>
 
 <section id="tab-train" hidden>
-  <div class="train-grid">
+  <div class="lab-grid">
     <div class="panel">
-      <h2>Training run</h2>
-      <label>Start from<select id="from"></select></label>
-      <label id="hidden-field">Hidden layers<input id="hidden" value="64,64" spellcheck="false"><small id="hidden-note"></small></label>
-      <label>Guided warm-up, million actions<input id="guided" type="number" min="0" max="500" step="1" value="10"><small>The actor plays and is shown the best one-piece-lookahead move. Set 0 to skip.</small></label>
-      <label>PPO, million actions<input id="ppo" type="number" min="0" max="5000" step="1" value="20"><small>Reinforcement learning from reward only.</small></label>
-      <label id="polish-field" class="check" hidden><input id="polish" type="checkbox"> Polish: aim directly at cleared rows<small>For actors that already survive most games. It makes weak actors worse.</small></label>
-      <div class="buttons"><button id="train" class="primary">Start training</button><button id="stop" disabled>Stop</button></div>
-      <p id="train-note" class="hint" role="status"></p>
+      <h2>1. Reward function</h2>
+      <p class="formula" id="formula"></p>
+      <table class="reward"><thead><tr><th>Term</th><th>Weight</th><th>Now, per piece</th></tr></thead><tbody id="reward"></tbody></table>
+      <h3>Shaping: credit for every move</h3>
+      <p class="formula">shaping = γ · Φ(next state) − Φ(state)<br>Φ = best over all landing spots of [ scale · quality − move cost · moves still needed ]<br>quality = row weight · rows − height · total height − hole · holes − bump · bumpiness</p>
+      <div id="shaping" class="settings"></div>
+      <p class="hint">A move toward a good landing spot earns a small positive reward at once; a move away costs the same. The simulator works out Φ. The network never sees it, and no one tells it which action to take.</p>
     </div>
     <div class="panel">
-      <h2>Mean rows per 80-piece game</h2>
+      <h2>2. Train the network</h2>
+      <div class="settings">
+        <label>Train on<select id="device"><option value="cpu">CPU, all fast cores</option><option value="gpu">GPU (WebGPU)</option></select></label>
+        <label id="cores-field">CPU cores to use<input id="cores" type="number" min="1" max="64" step="1"></label>
+        <label>Start from<select id="from"></select></label>
+        <label id="hidden-field">Actor hidden layers<input id="hidden" value="64,64" spellcheck="false"><small id="hidden-note"></small></label>
+        <label>Training length, million actions<input id="ppo" type="number" min="0" max="5000" step="1" value="60"></label>
+      </div>
+      <label id="polish-field" class="check" hidden><input id="polish" type="checkbox"> Polish: aim directly at cleared rows<small>For actors that already survive most games. It replaces the piece and game-over weights, and makes weak actors worse.</small></label>
+      <div class="buttons"><button id="train" class="primary">Start training</button><button id="stop" disabled>Stop</button><button id="save" disabled>Save checkpoint</button><button id="load">Load checkpoint</button><input id="file" type="file" accept=".json" hidden></div>
+      <p class="hint">The critic (33 → 64 → 64 → 1) is trained together with the actor and saved in the checkpoint. It is not needed on the FPGA.</p>
+      <p id="device-note" class="hint"></p><p id="train-note" class="hint" role="status"></p>
+      <h3>Rows per 80-piece game</h3>
       <canvas id="chart" width="720" height="300" aria-label="Mean rows per game during training"></canvas>
       <dl class="stats four"><div><dt>Current</dt><dd id="s-rows">–</dd></div><div><dt>Best kept</dt><dd id="s-best">–</dd></div><div><dt>Games survived</dt><dd id="s-alive">–</dd></div><div><dt>Actions / s</dt><dd id="s-speed">–</dd></div></dl>
-      <p class="hint">Measured without exploration on 20 development games. 32 rows is the most 80 pieces can clear. The best actor is kept, even if later updates are worse.</p>
-      <div class="buttons"><button id="save" disabled>Save checkpoint</button><button id="load">Load checkpoint</button><input id="file" type="file" accept=".json" hidden></div>
+      <p class="hint">Measured on 20 games without exploration. The most possible is 32. The best actor is kept.</p>
     </div>
   </div>
-  <details class="panel"><summary>Rewards and PPO settings</summary><div id="settings" class="settings"></div>
-    <p class="hint">Board quality = −(height × total height + hole × holes + bumpiness × skyline steps). It is used only to shape training rewards. The actor never sees it.</p></details>
+  <details class="panel"><summary>PPO settings</summary><div id="settings" class="settings"></div>
+    <label>Optional guided warm-up, million actions<input id="guided" type="number" min="0" max="500" step="1" value="0"><small>Not reinforcement learning. The actor is shown the best one-piece-lookahead move before PPO starts. Leave it at 0 for RL only. It runs on the CPU.</small></label></details>
 </section>
 
 <section id="tab-fpga" hidden>
@@ -59,7 +69,7 @@
     <div class="panel"><h2>Serial protocol</h2>
       <p>115200 baud, 8-N-1. Each 100 ms tick, the browser sends 33 comma-separated decimal bytes and a line feed. The FPGA answers with one digit and a line feed.</p>
       <table><tbody id="digits"></tbody></table>
-      <p class="hint">Same framing as V17. Bytes 7–32 have a new meaning, so V17 weights will not work with V18 inputs.</p></div>
+      <p class="hint">Same framing as V17. Bytes 7–32 have a new meaning, so V17 weights will not work here.</p></div>
   </div>
   <div class="panel"><h2>Input map</h2><table><thead><tr><th>Byte</th><th>Meaning</th><th>Encoding</th></tr></thead><tbody>
     <tr><td>0–6</td><td>Falling piece: I O T S Z J L</td><td>255 for the piece, else 0</td></tr>

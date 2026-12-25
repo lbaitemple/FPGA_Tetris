@@ -3,7 +3,7 @@ import fs from 'node:fs';import {Script} from 'node:vm';
 const at=p=>new URL(p,import.meta.url),read=p=>fs.readFileSync(at(p),'utf8');
 const strip=p=>read('src/'+p).replace(/^import .*;$/gm,'').replace(/^export (?=const|class|function|async)/gm,'');
 const models=[['large','Trained actor','actor-128.json'],['small','Small trained actor','actor-64.json']].map(([id,label,f])=>({...JSON.parse(read('models/'+f)),id,label}));
-const worker='"use strict";\n'+['trainer.js','worker.js'].map(strip).join('\n');new Script(worker);
+const worker='"use strict";\n'+['trainer.js','gpu.js','parallel.js','worker.js'].map(strip).join('\n');new Script(worker);
 const embed=v=>JSON.stringify(v).replaceAll('<','\\u003c');
 const app=`(()=>{"use strict";
 const MODELS=${embed(models)};
