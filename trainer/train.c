@@ -19,7 +19,7 @@ static Ev evaluate(int n,int maxp){
 }
 static void save(const char*f,const char*meta){ // weights as [out][in], input gains folded in
   FILE*o=fopen(f,"w");if(!o){perror(f);exit(1);}
-  Net*nets[2]={&actor,&critic};fprintf(o,"{\"format\":\"fpga-tetris-v18\",%s",meta);
+  Net*nets[2]={&actor,&critic};fprintf(o,"{\"format\":\"fpga-tetris-v20\",%s",meta);
   for(int q=0;q<2;q++){Net*n=nets[q];fprintf(o,",\"%s\":{\"architecture\":[",q?"critic":"actor");
     for(int l=0;l<=n->n;l++)fprintf(o,"%s%d",l?",":"",n->s[l]);
     fprintf(o,"],\"weights\":[");
@@ -30,13 +30,14 @@ static void save(const char*f,const char*meta){ // weights as [out][in], input g
     fprintf(o,"]}");}
   fprintf(o,"}\n");fclose(o);
 }
+// V18/V19 checkpoints have 33 inputs: the 7 next-piece weights start at zero, so they play as before.
 static void load(const char*f){ // continue from a checkpoint written by this program or the browser
   FILE*o=fopen(f,"rb");if(!o){perror(f);exit(1);}fseek(o,0,SEEK_END);long z=ftell(o);rewind(o);char*b=calloc(z+1,1);if(fread(b,1,z,o)!=(size_t)z)exit(1);fclose(o);
   Net*nets[2]={&actor,&critic};
   for(int q=0;q<2;q++){Net*n=nets[q];char*p=strstr(b,q?"\"critic\":{":"\"actor\":{");if(!p){if(q)break;fprintf(stderr,"No actor in %s\n",f);exit(1);}
     #define NUM(var) f32 var;while(*p&&!strchr("-0123456789",*p))p++;var=strtof(p,&p)
-    p=strstr(p,"\"architecture\"");for(int l=0;l<=n->n;l++){NUM(a);if((int)a!=n->s[l]){fprintf(stderr,"--hidden does not match %s\n",f);exit(1);}}
-    p=strstr(p,"\"weights\"");for(int l=0;l<n->n;l++){int ni=n->s[l],no=n->s[l+1];for(int j=0;j<no;j++)for(int i=0;i<ni;i++){NUM(w);n->w[n->off[l]+i*no+j]=w/(l?1:GAIN[i]);}}
+    p=strstr(p,"\"architecture\"");int inputs=OBS;for(int l=0;l<=n->n;l++){NUM(a);if(!l&&(int)a==33)inputs=33;else if((int)a!=n->s[l]){fprintf(stderr,"--hidden does not match %s\n",f);exit(1);}}
+    p=strstr(p,"\"weights\"");for(int l=0;l<n->n;l++){int ni=n->s[l],no=n->s[l+1];for(int j=0;j<no;j++)for(int i=0;i<ni;i++){if(!l&&i>=inputs){n->w[n->off[l]+i*no+j]=0;continue;}NUM(w);n->w[n->off[l]+i*no+j]=w/(l?1:GAIN[i]);}}
     p=strstr(p,"\"biases\"");for(int l=0;l<n->n;l++)for(int j=0;j<n->s[l+1];j++){NUM(w);n->w[n->boff[l]+j]=w;}}
   free(b);
 }
@@ -80,7 +81,7 @@ int main(int c,char**v){
     #define OPT(n,x) else if(!strcmp(k,n)){x}
     if(!strcmp(k,"--out"))out=a;OPT("--hidden",hidden=a;)OPT("--guided",guided=atof(a);)OPT("--ppo",ppo=atof(a);)OPT("--lr",lr=atof(a);)
     OPT("--entropy",ent=atof(a);)OPT("--gamma",C.gamma=atof(a);)OPT("--lambda",C.lambda=atof(a);)OPT("--seed",seed=atoi(a);)OPT("--gravity-max",C.gmax=atoi(a);)
-    OPT("--row",C.w.line=atof(a);)OPT("--hole",C.w.hole=atof(a);)OPT("--height",C.w.height=atof(a);)OPT("--bump",C.w.bump=atof(a);)OPT("--over",C.w.over=atof(a);)OPT("--alive",C.w.alive=atof(a);)OPT("--threads",K=atoi(a);)OPT("--envs",C.N=atoi(a);)OPT("--steps",C.T=atoi(a);)OPT("--batch",C.mb=atoi(a);)OPT("--epochs",C.epochs=atoi(a);)OPT("--init",init=a;)OPT("--polish",if(atoi(a)){C.w.alive=0;C.w.over=2;C.w.refund=1;lr=3e-4;ent=.003;})OPT("--move",C.move=atof(a);)
+    OPT("--row",C.w.line=atof(a);)OPT("--hole",C.w.hole=atof(a);)OPT("--height",C.w.height=atof(a);)OPT("--bump",C.w.bump=atof(a);)OPT("--over",C.w.over=atof(a);)OPT("--alive",C.w.alive=atof(a);)OPT("--threads",K=atoi(a);)OPT("--envs",C.N=atoi(a);)OPT("--steps",C.T=atoi(a);)OPT("--batch",C.mb=atoi(a);)OPT("--epochs",C.epochs=atoi(a);)OPT("--init",init=a;)OPT("--polish",if(atoi(a)){C.w.alive=0;C.w.over=2;C.w.refund=1;lr=3e-4;ent=.003;})OPT("--tall",C.w.tall=atof(a);)OPT("--refund",C.w.refund=atoi(a);)OPT("--move",C.move=atof(a);)
     else{fprintf(stderr,"Unknown option %s\n",k);return 1;}}
   if(!C.T)C.T=K>=4?32:64;if(!C.mb)C.mb=K>=4?128:512;if(!C.epochs)C.epochs=K>=4?4:3;if(!lr)lr=(K>=4?2:1)*(init||guided>0?5e-4:K>=4?1.5e-3:1e-3);
   if(K<1||K>256){fprintf(stderr,"Use 1-256 threads\n");return 1;}

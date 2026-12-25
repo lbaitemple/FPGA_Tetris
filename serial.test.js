@@ -12,9 +12,9 @@ function makeDevice(onWrite=()=>{}){
   return {api:{requestPort:async()=>port},port,packets,send:s=>controller.enqueue(new TextEncoder().encode(s)),opened:()=>opened,closed:()=>closed};
 }
 const e=game.create(),q=game.uartObs(e);
-assert.equal(q.length,33);assert.equal(q.slice(0,7).reduce((a,b)=>a+b),255);
+assert.equal(q.length,40);assert.equal(q.slice(0,7).reduce((a,b)=>a+b),255);
 assert.equal(encodeObservations(q),q.join(',')+'\n');
-assert.throws(()=>encodeObservations([0]));assert.throws(()=>encodeObservations(Array(33).fill(256)));
+assert.throws(()=>encodeObservations([0]));assert.throws(()=>encodeObservations(Array(40).fill(256)));
 {
   const d=makeDevice(),s=new SerialController(()=>{},100);
   await s.connect(d.api);assert.equal(s.state,'connected');assert(d.opened());

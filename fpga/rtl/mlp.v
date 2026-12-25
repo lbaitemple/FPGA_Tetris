@@ -1,6 +1,6 @@
-// 33 - H1 - H2 - 5 network with ReLU, signed Q8.8, one multiplier, one weight per clock.
+// 40 - H1 - H2 - 5 network with ReLU, signed Q8.8, one multiplier, one weight per clock.
 // The bias is stored as one more weight whose input is 1.0 (256), so it needs no special adder.
-module mlp #(parameter H1 = 64, H2 = 64, WORDS = 6661) (
+module mlp #(parameter H1 = 64, H2 = 64, WORDS = 7109) (
     input  wire        clk, rst,
     input  wire        in_we,           // load input bytes while idle
     input  wire [5:0]  in_addr,
@@ -13,24 +13,24 @@ module mlp #(parameter H1 = 64, H2 = 64, WORDS = 6661) (
     output wire [2:0]  out_idx,
     output wire signed [15:0] out_word
 );
-    localparam N0 = 33, N3 = 5;
+    localparam N0 = 40, N3 = 5;
     localparam IDLE = 3'd0, FEED = 3'd1, WAIT1 = 3'd2, WAIT2 = 3'd3, STORE = 3'd4, FINISH = 3'd5;
 
     // ---- memories (M9K blocks)
     (* romstyle = "M9K" *) reg signed [15:0] rom [0:WORDS-1];
     initial $readmemh("weights.hex", rom);
-    (* ramstyle = "M9K, no_rw_check" *) reg signed [15:0] ram [0:511];      // activations: 4 banks (layers) of 128 words
+    (* ramstyle = "M9K, no_rw_check" *) reg signed [15:0] ram [0:1023];     // activations: 4 banks (layers) of 256 words
 
     // ---- control
     reg [2:0]  state, next_state;
     reg [1:0]  layer;                   // 0, 1, 2
-    reg [6:0]  i, j;                    // input index, neuron index
+    reg [7:0]  i, j;                    // input index, neuron index
     reg [12+2:0] waddr;                 // weight address, up to 32767
     reg feed, store, finish, clear;
-    wire [6:0] n_in   = (layer == 0) ? N0[6:0] : (layer == 1) ? H1[6:0] : H2[6:0];
-    wire [6:0] n_out  = (layer == 0) ? H1[6:0] : (layer == 1) ? H2[6:0] : N3[6:0];
+    wire [7:0] n_in   = (layer == 0) ? N0[7:0] : (layer == 1) ? H1[7:0] : H2[7:0];
+    wire [7:0] n_out  = (layer == 0) ? H1[7:0] : (layer == 1) ? H2[7:0] : N3[7:0];
     wire is_bias      = (i == n_in);
-    wire last_neuron  = (j == n_out - 7'd1);
+    wire last_neuron  = (j == n_out - 8'd1);
     wire last_layer   = (layer == 2'd2);
     assign busy = (state != IDLE);
 
@@ -52,11 +52,11 @@ module mlp #(parameter H1 = 64, H2 = 64, WORDS = 6661) (
 
     always @(posedge clk) begin
         if (clear) begin i <= 0; j <= 0; layer <= 0; waddr <= 0; end
-        else if (feed) begin i <= i + 7'd1; waddr <= waddr + 15'd1; end
+        else if (feed) begin i <= i + 8'd1; waddr <= waddr + 15'd1; end
         else if (store) begin
             i <= 0;
             if (last_neuron) begin j <= 0; layer <= layer + 2'd1; end
-            else j <= j + 7'd1;
+            else j <= j + 8'd1;
         end
     end
 
@@ -90,7 +90,7 @@ module mlp #(parameter H1 = 64, H2 = 64, WORDS = 6661) (
     wire load = in_we && !busy;
     always @(posedge clk)
         if (load | store)
-            ram[load ? {3'b000, in_addr} : {layer + 2'd1, j}] <= load ? {7'd0, in_q} : y;
+            ram[load ? {4'b0000, in_addr} : {layer + 2'd1, j}] <= load ? {7'd0, in_q} : y;
 
     // ---- largest output wins; the first one wins a tie
     reg signed [15:0] best;

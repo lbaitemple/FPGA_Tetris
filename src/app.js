@@ -1,5 +1,5 @@
-import {ACTIONS,STAY,TICK,OBS_NAMES,rawObs,uartObs,create,step,valid,evaluate} from './game.js';
-import {Actor,QActor,checkNet,parameterCount,fpgaExport} from './actor.js';
+import {ACTIONS,STAY,TICK,OBS_NAMES,rawObs,uartObs,create,step,valid,evaluate,shape} from './game.js';
+import {Actor,QActor,checkNet,upgradeNet,parameterCount,fpgaExport} from './actor.js';
 import {SerialController} from './serial.js';
 import {DEFAULTS,POLISH} from './trainer.js';
 // MODELS, WASM_BASE64 and WORKER_SOURCE are injected by build.mjs.
@@ -31,6 +31,8 @@ function drawBoard(){
   env.board.forEach((r,y)=>r.forEach((v,x)=>v&&cell(x,y,v)));
   if(!env.done){let g=env.p;while(valid(env.board,{...g,y:g.y+1}))g={...g,y:g.y+1};
     for(const [p,ghost] of [[g,true],[env.p,false]])p.m.forEach((r,y)=>r.forEach((v,x)=>v&&cell(p.x+x,p.y+y,p.type+1,ghost)))}
+  const n=$('next').getContext('2d'),m=shape(env.next);n.fillStyle=colors[0];n.fillRect(0,0,100,60);n.fillStyle=colors[env.next+1];
+  m.forEach((r,y)=>r.forEach((v,x)=>v&&n.fillRect(50-m[0].length*10+x*20+1,30-m.length*10+y*20+1,18,18)));
   $('rows').textContent=env.lines;$('pieces').textContent=env.placed;
 }
 $('bars').innerHTML=ACTIONS.map((a,i)=>`<div class="bar"><span>${a[0]+a.slice(1).toLowerCase()}</span><div><i></i></div><span></span></div>`).join('');
@@ -43,7 +45,12 @@ function showObs(){
 }
 const gravity=()=>+$('gravity').value;
 function render(){drawBoard();showObs()}
-function advance(a){lastAction=a;step(env,a,gravity());if(env.done)stopGame('Game over')}
+function advance(a){lastAction=a;step(env,a,gravity());if(env.done)gameOver()}
+let games=0,longest=0,total=0;
+function gameOver(){
+  games++;total+=env.placed;longest=Math.max(longest,env.placed);$('record').textContent=`${games} finished, longest ${longest.toLocaleString('en-US')} pieces, average ${Math.round(total/games).toLocaleString('en-US')}`;
+  if($('again').checked&&mode()!=='manual'){env=create();lastAction=STAY}else stopGame('Game over');
+}
 function tick(){
   if(!running)return;
   if(mode()==='fpga'){
@@ -51,8 +58,8 @@ function tick(){
     if(serial.ready){const id=flight;serial.request(uartObs(env)).then(a=>{if(running&&id===flight){advance(a);render()}}).catch(()=>{if(id===flight)stopGame('Serial error')})}
     return;
   }
-  const n=mode()==='ai'?+$('speed').value:1;
-  for(let i=0;i<n&&running;i++)advance(mode()==='ai'?actor.greedy(uartObs(env)):queue.shift()??STAY);
+  const n=mode()==='ai'?+$('speed').value===1000?1e6:+$('speed').value:1;
+  const until=performance.now()+70;for(let i=0;i<n&&running&&(n<1000||performance.now()<until);i++)advance(mode()==='ai'?actor.greedy(uartObs(env)):queue.shift()??STAY);
   render();
 }
 function stopGame(text){running=false;flight++;clearInterval(timer);$('state').textContent=text;$('pause').disabled=env.done||text==='Ready';$('pause').textContent='Resume';$('start').textContent=env.done?'Play again':'Restart game'}
@@ -62,9 +69,9 @@ function resume(){
 }
 $('start').onclick=()=>{running=false;flight++;env=create();queue=[];lastAction=STAY;render();resume()};
 $('pause').onclick=()=>running?stopGame('Paused'):resume();
-$('mode').onchange=()=>{if(running)stopGame('Paused');const m=mode();$('actor-field').hidden=$('speed-field').hidden=m!=='ai';$('serial').hidden=m!=='fpga';
-  $('mode-help').textContent={ai:'The network picks one action every tick from the current state. There is no search and no placement planner.',fpga:'The board sends 33 bytes and waits for one digit, 0 to 4.',manual:'Arrow left and right move. Z rotates left. X or arrow up rotates right.'}[m];render()};
-$('actor').onchange=()=>useActor($('actor').value);
+$('mode').onchange=()=>{if(running)stopGame('Paused');const m=mode();games=longest=total=0;$('record').textContent='None finished yet';$('again-field').hidden=m==='manual';$('actor-field').hidden=$('speed-field').hidden=m!=='ai';$('serial').hidden=m!=='fpga';
+  $('mode-help').textContent={ai:'The network picks one action every tick from the current state. There is no search and no placement planner.',fpga:'The board sends 40 bytes and waits for one digit, 0 to 4.',manual:'Arrow left and right move. Z rotates left. X or arrow up rotates right.'}[m];render()};
+$('actor').onchange=()=>{useActor($('actor').value);games=longest=total=0;$('record').textContent='None finished yet'};
 $('gravity').oninput=()=>$('gravity-out').textContent=gravity()*TICK+' ms per row';
 $('obs').closest('details').ontoggle=showObs;
 addEventListener('keydown',e=>{
@@ -95,7 +102,7 @@ function hiddenSizes(){
   const a=$('hidden').value.split(/[ ,×x]+/).filter(Boolean).map(Number);
   if(a.length<1||a.length>4||a.some(n=>!Number.isInteger(n)||n<2||n>256))throw Error('Enter 1 to 4 hidden layers of 2 to 256 neurons, such as 64,64');return a;
 }
-function noteHidden(){try{const n=parameterCount([33,...hiddenSizes(),5]);$('hidden-note').textContent=n.toLocaleString('en-US')+' parameters, '+(2*n/1024).toFixed(1)+' KB in Q8.8'+($('from').value==='new'?'':'. Fixed while continuing; choose “New random network” to change it.')}catch(e){$('hidden-note').textContent=e.message}}
+function noteHidden(){try{const n=parameterCount([40,...hiddenSizes(),5]);$('hidden-note').textContent=n.toLocaleString('en-US')+' parameters, '+(2*n/1024).toFixed(1)+' KB in Q8.8'+($('from').value==='new'?'':'. Fixed while continuing; choose “New random network” to change it.')}catch(e){$('hidden-note').textContent=e.message}}
 $('hidden').oninput=noteHidden;
 // Learning rates that worked in testing: many games at once allow larger steps; trained actors need smaller ones.
 function suggest(){const fresh=$('from').value==='new',gpu=$('device').value==='gpu',many=!gpu&&+$('cores').value>=4;$('c-lr').value=fresh?(gpu?.002:many?.003:.001):(gpu||many?.001:.0005);$('ppo').value=many?100:60;$('c-entropy').value=fresh?.01:.005}
@@ -148,13 +155,13 @@ $('train').onclick=()=>{
 };
 $('stop').onclick=()=>{worker?.postMessage({type:'stop'});$('train-note').textContent='Stopping after this update…'};
 function download(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$('save').onclick=()=>{const {id,label,...m}=models.trained;download('tetris-actor-'+m.actor.architecture.slice(1,-1).join('x')+'.json',{format:'fpga-tetris-v18',...m})};
+$('save').onclick=()=>{const {id,label,...m}=models.trained;download('tetris-actor-'+m.actor.architecture.slice(1,-1).join('x')+'.json',{format:'fpga-tetris-v20',...m})};
 $('load').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
   const f=$('file').files[0];$('file').value='';if(!f)return;
   try{fault('');const m=JSON.parse(await f.text());
-    if(m.format!=='fpga-tetris-v18')throw Error(m.network?'This is a V17 or older checkpoint. Its network expects different input bytes, so V18 cannot use it.':'This is not a V18 checkpoint');
-    checkNet(m.actor,5);if(m.critic)checkNet(m.critic,1);if(m.critic&&m.critic.architecture.join()!=='33,64,64,1')m.critic=null;
+    if(!['fpga-tetris-v18','fpga-tetris-v20'].includes(m.format))throw Error(m.network?'This is a V17 or older checkpoint. Its network expects different input bytes, so it cannot be used here.':'This is not a checkpoint from this lab');
+    m.actor=upgradeNet(m.actor);if(m.critic)m.critic=upgradeNet(m.critic);checkNet(m.actor,5);if(m.critic)checkNet(m.critic,1);if(m.critic&&m.critic.architecture.join()!=='40,64,64,1')m.critic=null;
     models.trained={...m,id:'trained',label:'My trained actor'};refreshActors();useActor('trained');$('from').value='m:trained';$('from').onchange();$('save').disabled=false;$('train-note').textContent='Loaded '+f.name;
   }catch(e){fault('Could not load '+f.name+': '+e.message)}
 };

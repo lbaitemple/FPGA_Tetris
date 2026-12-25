@@ -9,12 +9,13 @@ with sync_playwright() as p:
     pg.goto(page_url);pg.wait_for_function('globalThis.__ready')
     pg.select_option('#speed','60');pg.click('#start');pg.wait_for_function("+document.getElementById('rows').textContent>=10",timeout=60000);shot('game');pg.click('#pause')
     assert pg.inner_text('#state')=='Paused'
+    pg.select_option('#actor','small');pg.select_option('#speed','1000');pg.click('#start');pg.wait_for_function("parseInt(document.getElementById('record').textContent)>=2",timeout=120000);print(pg.inner_text('#record'));assert pg.inner_text('#state')=='Playing'
     pg.select_option('#mode','manual');pg.click('#start');pg.click('#board');pg.keyboard.press('ArrowLeft');pg.keyboard.press('z');pg.wait_for_timeout(400);assert pg.inner_text('#state')=='Playing'
     pg.click('[data-tab=train]');assert pg.is_visible('#reward') and pg.input_value('#c-row')=='1';shot('train-start')
     pg.fill('#hidden','16,16');pg.select_option('#device','cpu');pg.fill('#cores','3');pg.fill('#ppo','3');pg.click('#train')
     pg.wait_for_function("document.getElementById('train-note').textContent.startsWith('Finished')",timeout=180000);shot('train');print(pg.inner_text('#train-note'),pg.inner_text('#device-note'),pg.inner_text('#s-speed'),pg.inner_text('#reward').replace('\n',' '))
     with pg.expect_download() as d:pg.click('#save')
-    ck=json.load(open(d.value.path()));assert ck['actor']['architecture']==[33,16,16,5]
+    ck=json.load(open(d.value.path()));assert ck['actor']['architecture']==[40,16,16,5]
     pg.set_input_files('#file',d.value.path());pg.wait_for_function("document.getElementById('train-note').textContent.startsWith('Loaded')")
     pg.fill('#ppo','5');pg.click('#train');pg.wait_for_timeout(2500);pg.click('#stop');pg.wait_for_function("document.getElementById('train-note').textContent.startsWith('Stopped')",timeout=60000)
     if pg.evaluate('navigator.gpu?navigator.gpu.requestAdapter().then(a=>!!a):false'):

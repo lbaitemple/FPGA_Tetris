@@ -34,3 +34,4 @@ h3{font-size:14px;margin:18px 0 8px}
 .formula{background:var(--bg);border-radius:6px;padding:10px 12px;margin:0 0 10px;font-size:14px}
 .reward td{vertical-align:middle}.reward td:first-child small{display:block}.reward input{width:84px;margin:0}.reward td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.reward th:last-child{text-align:right}
 .panel .settings label{margin:8px 0}
+.next{display:flex;align-items:center;gap:12px;color:var(--dim);font-size:14px}.next canvas{border-radius:4px}

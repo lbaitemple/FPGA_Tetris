@@ -2,7 +2,7 @@
 export const SERIAL = Object.freeze({baudRate:115200,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
 export const TIMEOUT_MS=200;
 export function encodeObservations(bytes){
-  if(!Array.isArray(bytes)||bytes.length!==33||bytes.some(n=>!Number.isInteger(n)||n<0||n>255))throw new Error('Expected exactly 33 unsigned bytes');
+  if(!Array.isArray(bytes)||bytes.length!==40||bytes.some(n=>!Number.isInteger(n)||n<0||n>255))throw new Error('Expected exactly 40 unsigned bytes');
   return bytes.join(',')+'\n';
 }
 export class SerialController{

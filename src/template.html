@@ -1,6 +1,6 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FPGA Tetris RL Lab V19</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FPGA Tetris RL Lab V20</title>
 <!-- STYLES --></head><body>
-<header><h1>FPGA Tetris RL Lab <span class="version">V19</span></h1><p>One network, five actions: left, right, rotate left, rotate right, stay</p></header>
+<header><h1>FPGA Tetris RL Lab <span class="version">V20</span></h1><p>One network, five actions: left, right, rotate left, rotate right, stay</p></header>
 <main>
 <div id="fault" class="fault" role="alert" hidden></div>
 <nav role="tablist"><button role="tab" data-tab="game" aria-selected="true">Game</button><button role="tab" data-tab="train" aria-selected="false">Train</button><button role="tab" data-tab="fpga" aria-selected="false">FPGA</button></nav>
@@ -11,18 +11,21 @@
   </div>
   <div class="panel">
     <dl class="stats"><div><dt>Rows</dt><dd id="rows">0</dd></div><div><dt>Pieces</dt><dd id="pieces">0</dd></div><div><dt>State</dt><dd id="state">Ready</dd></div></dl>
+    <div class="next"><span>Next piece</span><canvas id="next" width="100" height="60" aria-label="Next piece"></canvas></div>
     <label>Who plays<select id="mode"><option value="ai">Neural actor (this browser)</option><option value="fpga">DE10-Lite over USB-UART</option><option value="manual">Me, with the keyboard</option></select></label>
     <label id="actor-field">Actor<select id="actor"></select></label>
     <div class="buttons"><button id="start" class="primary">Start game</button><button id="pause" disabled>Pause</button></div>
     <label>Gravity <output id="gravity-out"></output><input id="gravity" type="range" min="1" max="10" value="5"></label>
-    <label id="speed-field">Playback speed<select id="speed"><option value="1">Real time (100 ms per action)</option><option value="8" selected>8× faster</option><option value="60">60× faster</option></select></label>
+    <label id="speed-field">Playback speed<select id="speed"><option value="1">Real time (100 ms per action)</option><option value="8" selected>8× faster</option><option value="60">60× faster</option><option value="1000">As fast as possible</option></select></label>
+    <label id="again-field" class="check"><input id="again" type="checkbox" checked> Start a new game automatically after a game over</label>
+    <p class="hint">Games: <span id="record">None finished yet</span></p>
     <h2>Action this tick</h2><div id="bars" class="bars"></div>
     <p id="mode-help" class="hint"></p>
     <div id="serial" hidden><h2>Serial</h2><p id="serial-state" class="hint">Serial disconnected</p>
       <div class="buttons"><button id="connect">Connect serial</button><button id="disconnect" disabled>Disconnect</button></div>
       <p class="hint">Sent <b id="tx">0</b>, received <b id="rx">0</b>, invalid <b id="bad">0</b></p><pre id="last-tx">–</pre></div>
   </div>
-  <details class="panel obs"><summary>The 33 input bytes, live</summary><table><thead><tr><th>#</th><th>Input</th><th>Value</th><th>Byte</th></tr></thead><tbody id="obs"></tbody></table></details>
+  <details class="panel obs"><summary>The 40 input bytes, live</summary><table><thead><tr><th>#</th><th>Input</th><th>Value</th><th>Byte</th></tr></thead><tbody id="obs"></tbody></table></details>
 </section>
 
 <section id="tab-train" hidden>
@@ -32,9 +35,9 @@
       <p class="formula" id="formula"></p>
       <table class="reward"><thead><tr><th>Term</th><th>Weight</th><th>Now, per piece</th></tr></thead><tbody id="reward"></tbody></table>
       <h3>Shaping: credit for every move</h3>
-      <p class="formula">shaping = γ · Φ(next state) − Φ(state)<br>Φ = best over all landing spots of [ scale · quality − move cost · moves still needed ]<br>quality = row weight · rows − height · total height − hole · holes − bump · bumpiness</p>
+      <p class="formula">shaping = γ · Φ(next state) − Φ(state)<br>Φ = best over landing spots of this piece, then the next piece, of [ scale · quality − move cost · moves still needed ]<br>quality = row weight · rows − height · total height − hole · holes − bump · bumpiness</p>
       <div id="shaping" class="settings"></div>
-      <p class="hint">A move toward a good landing spot earns a small positive reward at once; a move away costs the same. The simulator works out Φ. The network never sees it, and no one tells it which action to take.</p>
+      <p class="hint">A move toward a good landing spot earns a small positive reward at once; a move away costs the same. The simulator works out Φ from this piece and the next. The network never sees it, and no one tells it which action to take.</p>
     </div>
     <div class="panel">
       <h2>2. Train the network</h2>
@@ -47,7 +50,7 @@
       </div>
       <label id="polish-field" class="check" hidden><input id="polish" type="checkbox"> Polish: aim directly at cleared rows<small>For actors that already survive most games. It replaces the piece and game-over weights, and makes weak actors worse.</small></label>
       <div class="buttons"><button id="train" class="primary">Start training</button><button id="stop" disabled>Stop</button><button id="save" disabled>Save checkpoint</button><button id="load">Load checkpoint</button><input id="file" type="file" accept=".json" hidden></div>
-      <p class="hint">The critic (33 → 64 → 64 → 1) is trained together with the actor and saved in the checkpoint. It is not needed on the FPGA.</p>
+      <p class="hint">The critic (40 → 64 → 64 → 1) is trained together with the actor and saved in the checkpoint. It is not needed on the FPGA.</p>
       <p id="device-note" class="hint"></p><p id="train-note" class="hint" role="status"></p>
       <h3>Rows per 80-piece game</h3>
       <canvas id="chart" width="720" height="300" aria-label="Mean rows per game during training"></canvas>
@@ -67,9 +70,9 @@
       <div class="buttons"><button id="export" class="primary">Export Q8.8 weights and test vectors</button><button id="test">Test float and Q8.8</button></div>
       <p id="x-result" class="hint" role="status"></p></div>
     <div class="panel"><h2>Serial protocol</h2>
-      <p>115200 baud, 8-N-1. Each 100 ms tick, the browser sends 33 comma-separated decimal bytes and a line feed. The FPGA answers with one digit and a line feed.</p>
+      <p>115200 baud, 8-N-1. Each 100 ms tick, the browser sends 40 comma-separated decimal bytes and a line feed. The FPGA answers with one digit and a line feed.</p>
       <table><tbody id="digits"></tbody></table>
-      <p class="hint">Same framing as V17. Bytes 7–32 have a new meaning, so V17 weights will not work here.</p></div>
+      <p class="hint">The packet has 40 values. V18 and V19 sent 33, so the FPGA needs the V20 design and weights.</p></div>
   </div>
   <div class="panel"><h2>Input map</h2><table><thead><tr><th>Byte</th><th>Meaning</th><th>Encoding</th></tr></thead><tbody>
     <tr><td>0–6</td><td>Falling piece: I O T S Z J L</td><td>255 for the piece, else 0</td></tr>
@@ -77,7 +80,8 @@
     <tr><td>11–20</td><td>Left column of the piece, 0–9</td><td>255 for the column, else 0</td></tr>
     <tr><td>21–30</td><td>Skyline step from column k to k+1, where k = (piece column + i) mod 10</td><td>128 + 31 × step, with step limited to ±4. The right wall counts as +4</td></tr>
     <tr><td>31</td><td>Tallest column, 0–20</td><td>Scaled to 0–255</td></tr>
-    <tr><td>32</td><td>Piece row, 0–19</td><td>Scaled to 0–255</td></tr></tbody></table></div>
+    <tr><td>32</td><td>Piece row, 0–19</td><td>Scaled to 0–255</td></tr>
+    <tr><td>33–39</td><td>Next piece: I O T S Z J L</td><td>255 for the piece, else 0</td></tr></tbody></table></div>
 </section>
 </main>
 <!-- SCRIPTS --></body></html>

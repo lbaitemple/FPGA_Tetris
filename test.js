@@ -10,9 +10,9 @@ const read=p=>fs.readFileSync(new URL(p,import.meta.url)),wasm=read('./trainer/c
   ok('five actions, gravity, and clearing 1 to 4 rows');
 }
 { // observation
-  const e=g.create(g.seeded(3));for(let i=0;i<9000&&!e.done;i++){const b=g.uartObs(e);assert.equal(b.length,33);assert(b.every(v=>Number.isInteger(v)&&v>=0&&v<=255));
-    for(const [a,n] of [[0,7],[7,4],[11,10]])assert.equal(b.slice(a,a+n).reduce((s,v)=>s+v),255);g.step(e,(i*7)%5)}
-  ok('33 bytes stay in range');
+  const e=g.create(g.seeded(3));for(let i=0;i<9000&&!e.done;i++){const b=g.uartObs(e);assert.equal(b.length,40);assert(b.every(v=>Number.isInteger(v)&&v>=0&&v<=255));
+    for(const [a,n] of [[0,7],[7,4],[11,10],[33,7]])assert.equal(b.slice(a,a+n).reduce((s,v)=>s+v),255);g.step(e,(i*7)%5)}
+  ok('40 bytes stay in range');
 }
 for(const f of ['actor-128','actor-64']){ // models: JS and WebAssembly must play identical games
   const m=JSON.parse(read('./models/'+f+'.json'));checkNet(m.actor,5);const a=new Actor(m.actor),q=new QActor(m.actor);

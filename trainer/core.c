@@ -11,14 +11,14 @@
 #else
 #define TL _Thread_local
 #endif
-#define OBS 33
+#define OBS 40
 #define ACT 5
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef float f32;
 
 // ---------------------------------------------------------------- engine
 static const u8 BASE[7][2][4]={{{1,1,1,1}},{{1,1},{1,1}},{{0,1,0},{1,1,1}},{{1,1,0},{0,1,1}},{{0,1,1},{1,1,0}},{{1,0,0},{1,1,1}},{{0,0,1},{1,1,1}}};
 static const u8 BH[7]={1,2,2,2,2,2,2},BW[7]={4,2,3,3,3,3,3};
-static TL u16 SH[7][4][4]; static TL u8 PH[7][4],PW[7][4];           // row bit masks, height, width
+static TL u16 SH[7][4][4]; static TL u8 PH[7][4],PW[7][4],BT[7][4][4]; // row bit masks, height, width, lowest cell per column
 static void init_shapes(void){
   for(int t=0;t<7;t++){
     u8 m[4][4]={{0}};int h=BH[t],w=BW[t];
@@ -26,13 +26,14 @@ static void init_shapes(void){
     for(int r=0;r<4;r++){
       PH[t][r]=h;PW[t][r]=w;
       for(int y=0;y<4;y++){SH[t][r][y]=0;if(y<h)for(int x=0;x<w;x++)if(m[y][x])SH[t][r][y]|=1<<x;}
+      for(int x=0;x<w;x++)for(int y=0;y<h;y++)if(m[y][x])BT[t][r][x]=y;
       u8 n[4][4]={{0}};for(int y=0;y<w;y++)for(int x=0;x<h;x++)n[y][x]=m[h-1-x][y]; // clockwise
       memcpy(m,n,16);int q=h;h=w;w=q;
     }
   }
 }
-typedef struct{u16 row[20];u8 h[10],holes[10];int type,rot,x,y,t,lines,placed,done,grav,nbag;u8 bag[7];u32 rng;f32 pv[4][10];int cached;}Env;
-typedef struct{f32 line,hole,height,bump,over,shape,alive;int refund;}Reward; // row reward, board-quality weights, game-over penalty, shaping scale, reward per piece placed
+typedef struct{u16 row[20];u8 h[10],holes[10];int next,type,rot,x,y,t,lines,placed,done,grav,nbag;u8 bag[7];u32 rng;f32 pv[4][10];int cached;}Env;
+typedef struct{f32 line,hole,height,bump,over,shape,alive;int refund;f32 tall;}Reward; // row reward, board-quality weights, game-over penalty, shaping scale, reward per piece placed
 static u32 lcg(u32*s){return *s=*s*1664525u+1013904223u;}     // same generator as game.js seeded()
 static double rnd(u32*s){return lcg(s)/4294967296.0;}
 static int valid(const u16*row,int t,int r,int x,int y){
@@ -47,11 +48,12 @@ static void features(const u16*row,u8*h,u8*holes){
     while(ho){int x=__builtin_ctz(ho);holes[x]++;ho&=ho-1;}
     seen|=b;}
 }
-static void spawn(Env*e){
+static int draw(Env*e){
   if(!e->nbag){for(int i=0;i<7;i++)e->bag[i]=i;e->nbag=7;for(int i=6;i>0;i--){int j=(int)floor(rnd(&e->rng)*(i+1));u8 q=e->bag[i];e->bag[i]=e->bag[j];e->bag[j]=q;}}
-  e->cached=0;e->type=e->bag[--e->nbag];e->rot=0;e->x=3;e->y=0;
+  return e->bag[--e->nbag];
 }
-static void reset(Env*e,u32 seed,int grav){memset(e,0,sizeof *e);e->rng=seed;e->grav=grav;spawn(e);}
+static void spawn(Env*e){e->cached=0;e->type=e->next;e->next=draw(e);e->rot=0;e->x=3;e->y=0;}
+static void reset(Env*e,u32 seed,int grav){memset(e,0,sizeof *e);e->rng=seed;e->grav=grav;e->next=draw(e);spawn(e);}
 static int place(u16*row,int t,int r,int x,int y){
   for(int i=0;i<PH[t][r];i++)row[y+i]|=SH[t][r][i]<<x;
   int k=19,c=0;for(int i=19;i>=0;i--){if(row[i]==1023)c++;else row[k--]=row[i];}
@@ -69,6 +71,19 @@ static f32 landing(const Env*e,int r,int x,int y,const Reward*w){
   u16 b[20];memcpy(b,e->row,40);int c=place(b,e->type,r,x,y);u8 h[10],o[10];features(b,h,o);
   return w->shape*(c*w->line+board_value(h,o,w));
 }
+// Best board quality reachable after also dropping piece t (the previewed piece) on this board.
+static f32 best_next(const u16*row,int t,const Reward*w){
+  u8 h[10],o[10],hh[10],oo[10];features(row,h,o);f32 best=-1e9f;int turns=t==1?1:t==0||t==3||t==4?2:4;
+  for(int r=0;r<turns;r++)for(int x=0;x<=10-PW[t][r];x++){
+    int y=20;for(int c=0;c<PW[t][r];c++){int q=19-h[x+c]-BT[t][r][c];if(q<y)y=q;}
+    if(y<0)continue;
+    u16 b[20];memcpy(b,row,40);int c=place(b,t,r,x,y);features(b,hh,oo);f32 v=c*w->line+board_value(hh,oo,w);if(v>best)best=v;}
+  return best<-1e8f?board_value(h,o,w)-20:best; // nowhere to go: close to game over
+}
+static f32 landing2(const Env*e,int r,int x,int y,const Reward*w){
+  while(valid(e->row,e->type,r,x,y+1))y++;
+  u16 b[20];memcpy(b,e->row,40);int c=place(b,e->type,r,x,y);return w->shape*(c*w->line+best_next(b,e->next,w));
+}
 static int step(Env*e,int a){ // returns bit0 = piece locked, bits1.. = rows cleared
   int x=e->x,r=e->rot;e->t++;
   if(a==0)x--;else if(a==1)x++;else if(a==2)r=(r+3)&3;else if(a==3)r=(r+1)&3;
@@ -80,16 +95,17 @@ static int step(Env*e,int a){ // returns bit0 = piece locked, bits1.. = rows cle
   if(!valid(e->row,e->type,0,3,0))e->done=1;
   return 1|c<<1;
 }
-// The 33 UART bytes sent to the actor (browser or FPGA). Pure game state, no lookahead:
+// The 40 UART bytes sent to the actor (browser or FPGA). Pure game state, no lookahead:
 //   0-6  piece one-hot (I O T S Z J L)       7-10 rotation one-hot
 //   11-20 piece left column, one-hot          21-30 skyline steps seen FROM the piece:
 //         byte 21+i = 128 + 31*clip(height[k+1]-height[k], -4, 4), k=(x+i)%10, right wall = +4
 //   31   tallest column (0-20 -> 0-255)       32   piece row (0-19 -> 0-255)
+//   33-39 next piece one-hot (I O T S Z J L)
 static void uart(const Env*e,u8*o){
   memset(o,0,OBS);o[e->type]=255;o[7+e->rot]=255;o[11+e->x]=255;int top=0;
   for(int i=0;i<10;i++){if(e->h[i]>top)top=e->h[i];
     int k=(e->x+i)%10,d=k==9?4:e->h[k+1]-e->h[k];o[21+i]=128+31*(d>4?4:d<-4?-4:d);}
-  o[31]=(u8)floor(255.0*top/20+.5);o[32]=(u8)floor(255.0*e->y/19+.5);
+  o[31]=(u8)floor(255.0*top/20+.5);o[32]=(u8)floor(255.0*e->y/19+.5);o[33+e->next]=255;
 }
 // Training-time input gains, folded into the first-layer weights on export so the
 // FPGA still sees plain byte/255 inputs.
@@ -150,8 +166,9 @@ static TL Env*envs;static TL Net actor,critic;static TL Cfg C;static TL int adam
 static TL f32*bx,*blp,*bv,*badv,*bret;static TL u8*ba;static TL int*perm;
 static int rgrav(void){return C.gmin+(int)(uni()*(C.gmax-C.gmin+1));}
 // Phi(s) = max over placements [ value(placement) - move * (moves + quarter turns still needed) ].
+static TL int LOOK2=1; // shaping looks at the current and the previewed piece
 static f32 phi(Env*e){
-  if(!e->cached){for(int r=0;r<4;r++)for(int x=0;x<10;x++)e->pv[r][x]=valid(e->row,e->type,r,x,0)?landing(e,r,x,0,&C.w):-1e9f;e->cached=1;}
+  if(!e->cached){for(int r=0;r<4;r++)for(int x=0;x<10;x++)e->pv[r][x]=valid(e->row,e->type,r,x,0)?(LOOK2?landing2:landing)(e,r,x,0,&C.w):-1e9f;e->cached=1;}
   f32 b=-1e9f;for(int r=0;r<4;r++){int d=(r-e->rot)&3;if(d==3)d=1;for(int x=0;x<=10-PW[e->type][r];x++){f32 v=e->pv[r][x]-C.move*(d+abs(x-e->x));if(v>b)b=v;}}
   return b;
 }
@@ -162,7 +179,7 @@ static void ppo_alloc(void){
 }
 
 // ================================ REWARD ================================
-//   reward  = row*rows + alive*(piece placed) - over*(game over) + shaping
+//   reward  = row*rows + alive*(piece placed) - tall*(tallest column/20)^2 per piece - over*(game over) + shaping
 //   shaping = gamma*Phi(next state) - Phi(state)      Phi: see phi() and landing() above
 // Textbook shaping also refunds Phi at game over. Here Phi is negative on a messy board, so that
 // refund makes dying look profitable while the actor is weak and the critic inaccurate, so it is off by
@@ -172,6 +189,7 @@ static void ppo_alloc(void){
 static f32 reward_step(Env*e,int a,f32*disc){
   f32 before=phi(e);int r=step(e,a),rows=r>>1,placed=r&1;
   f32 game=C.w.line*rows+C.w.alive*placed-C.w.over*e->done,shaping;
+  if(placed){int top=0;for(int i=0;i<10;i++)if(e->h[i]>top)top=e->h[i];f32 q=top/20.f;game-=C.w.tall*q*q;} // tall stacks are dangerous
   if(e->done){*disc=0;shaping=C.w.refund?-before:0;}
   else{*disc=placed?C.gamma:1;shaping=*disc*phi(e)-before;}
   ST.rows+=rows;ST.pieces+=placed;ST.over+=e->done;ST.ret+=game;ST.shaping+=shaping;

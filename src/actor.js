@@ -1,8 +1,14 @@
 // The five-output actor: float inference and a bit-exact software model of the Q8.8 FPGA datapath.
 import {uartObs,create,seeded,step,OBS} from './game.js';
+// V18/V19 networks have 33 inputs. Adding zero weights for the 7 next-piece inputs keeps their play unchanged.
+export function upgradeNet(n){
+  const a=n?.architecture;if(a?.[0]!==33||!Array.isArray(n.weights?.[0]))return n;
+  const w=[];for(let j=0;j<a[1];j++)w.push(...n.weights[0].slice(j*33,j*33+33),0,0,0,0,0,0,0);
+  return {...n,architecture:[OBS,...a.slice(1)],weights:[w,...n.weights.slice(1)]};
+}
 export function checkNet(n,out){
   const a=n?.architecture;
-  if(!Array.isArray(a)||a.length<3||a[0]!==OBS||a.at(-1)!==out||!a.every(v=>Number.isInteger(v)&&v>0&&v<=256))throw Error('This file does not hold a 33-input, '+out+'-output network');
+  if(!Array.isArray(a)||a.length<3||a[0]!==OBS||a.at(-1)!==out||!a.every(v=>Number.isInteger(v)&&v>0&&v<=256))throw Error('This file does not hold a 40-input, '+out+'-output network');
   if(n.weights?.length!==a.length-1||n.biases?.length!==a.length-1)throw Error('Network layers are missing');
   for(let l=0;l<a.length-1;l++)if(n.weights[l].length!==a[l]*a[l+1]||n.biases[l].length!==a[l+1]||![...n.weights[l],...n.biases[l]].every(Number.isFinite))throw Error('Network layer '+(l+1)+' has the wrong size or non-numeric values');
   return n;

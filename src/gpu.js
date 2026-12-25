@@ -1,7 +1,7 @@
 // PPO on the GPU (WebGPU). Thousands of games run in parallel in WebAssembly; every network
 // evaluation, gradient and Adam step runs here. Same math as ppo_update() in trainer/core.c.
 export const GPU_GAMES=2048,GPU_TICKS=32,GPU_BATCH=4096,GPU_EPOCHS=4;
-const OBS=33,CLIP=.2;
+const OBS=40,CLIP=.2;
 // Buffer layout: params = actor layers, then critic layers, each [output][input] weights then biases.
 // act/del hold one row per neuron and one column per sample; both networks share the input rows.
 function layout(actor,critic){
